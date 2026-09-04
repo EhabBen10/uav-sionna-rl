@@ -1,0 +1,49 @@
+scene:
+  path: scenes/aarhustrojborg/aarhustrøjborg_sionna_ready.xml
+  building_bounds_path: scenes/aarhustrojborg/building_bounds.csv
+  frequency_hz: 3500000000.0
+
+uav:
+  initial_position: [24.52, -30.501, 50]
+  minimum_altitude_m: 50.0
+  maximum_altitude_m: 122.0
+  horizontal_clearance_m: 5.0
+  vertical_clearance_m: 5.0
+  movement_step_m: 5.0
+
+users:
+  positions:
+    - [236.503, 80.089, 1.500]
+    # - [161.35649999999998, 88.089, 1.5]
+
+communication:
+  transmit_power_dbm: 23.0
+  bandwidth_hz: 20000000.0
+  temperature_k: 293.0
+  noise_figure_db: 7.0
+  num_subcarriers: 256
+
+ray_tracing:
+  max_depth: 2
+  los: true
+  specular_reflection: true
+  diffuse_reflection: false
+  refraction: false
+
+environment:
+  maximum_steps: 50
+
+training:
+  episodes: 100
+  learning_rate: 0.001
+  discount_factor: 0.99
+
+  epsilon_start: 1.0
+  epsilon_min: 0.05
+  epsilon_decay: 0.99975
+
+  replay_memory_size: 10000
+  batch_size: 64
+  target_sync_rate: 100
+
+  seed: 41

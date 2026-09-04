@@ -1,0 +1,324 @@
+"""Sionna RT scene setup for the UAV positioning environment."""
+
+from pathlib import Path
+from typing import Sequence
+
+from sionna.rt import (
+    PlanarArray,
+    Receiver,
+    Transmitter,
+    load_scene,
+)
+import numpy as np
+import csv
+
+
+class UAVScene:
+    """Manage the Sionna scene, UAV transmitter, and ground users."""
+    def __init__(
+            self,
+            scene_path: str | Path,
+            frequency_hz: float,
+            initial_uav_position: Sequence[float],
+            user_positions: Sequence[Sequence[float]],
+            building_bounds_path: str | Path | None = None,
+            minimum_altitude_m: float = 0.0,
+            maximum_altitude_m: float = 122.0,
+            horizontal_clearance_m: float = 5.0,
+            vertical_clearance_m: float = 5.0,
+     ) -> None:
+        self.scene_path = Path(scene_path).expanduser().resolve()
+        self.frequency_hz = float(frequency_hz)
+        self.initial_uav_position = self._validate_position(
+            initial_uav_position
+        )
+        self.user_positions = [
+            self._validate_position(position)
+            for position in user_positions
+        ]
+
+        if not self.user_positions:
+            raise ValueError(
+                "At least one ground-user position is required."
+            )
+
+        self.building_bounds_path = (
+            Path(building_bounds_path).expanduser().resolve()
+            if building_bounds_path is not None
+            else None
+        )
+
+        self.minimum_altitude_m = float(minimum_altitude_m)
+        self.maximum_altitude_m = float(maximum_altitude_m)
+        self.horizontal_clearance_m = float(horizontal_clearance_m)
+        self.vertical_clearance_m = float(vertical_clearance_m)
+
+        self.building_bounds: list[
+            dict[str, float | str]
+        ] = []
+
+        self.scene = None
+        self.uav = None
+        self.users: list[Receiver] = []
+
+    def load(self) -> None:
+        """Load and configure the complete Sionna scene."""
+
+        if self.scene is not None:
+            raise RuntimeError(
+                "The scene has already been loaded."
+            )
+
+        if not self.scene_path.is_file():
+            raise FileNotFoundError(
+                f"Scene file not found: {self.scene_path}"
+            )
+
+        # Merge static meshes with matching materials to reduce
+        # ray-tracing overhead during repeated UAV evaluations.
+        self._load_building_bounds()
+        self.scene = load_scene(
+            str(self.scene_path),
+            merge_shapes=True,
+        )
+
+        self.scene.frequency = self.frequency_hz
+
+        self._configure_antennas()
+        self._add_uav()
+        self._add_users()
+        return self.scene
+
+    def move_uav(
+        self,
+        position: Sequence[float],
+    ) -> bool:
+        """Move the UAV transmitter to a new position."""
+
+        self._require_loaded_scene()
+        if not self.is_valid_uav_position(position):
+            return False
+
+        self.uav.position = self._validate_position(position)
+        return True
+
+    def reset_uav(self) -> None:
+        """Return the UAV to its initial position."""
+        if not self.move_uav(self.initial_uav_position):
+            raise RuntimeError("The initial UAV position is not valid.")
+
+    def get_uav_position(self) -> list[float]:
+        """Return the current UAV position as a Python list."""
+
+        self._require_loaded_scene()
+
+        position = np.asarray(
+            self.uav.position,
+            dtype=float,
+        )
+
+        return position.reshape(-1).tolist()
+
+    def get_user_positions(self) -> list[list[float]]:
+        """Return the current positions of all ground users."""
+
+        self._require_loaded_scene()
+
+        return [
+            np.asarray(
+                user.position,
+                dtype=float,
+            ).reshape(-1).tolist()
+            for user in self.users
+        ]
+
+    def _configure_antennas(self) -> None:
+        """Configure simple antennas for pipeline validation. Might change later to more realistic antennas."""
+
+        self.scene.tx_array = PlanarArray(
+            num_rows=1,
+            num_cols=1,
+            vertical_spacing=0.5,
+            horizontal_spacing=0.5,
+            pattern="iso",
+            polarization="V",
+        )
+
+        self.scene.rx_array = PlanarArray(
+            num_rows=1,
+            num_cols=1,
+            vertical_spacing=0.5,
+            horizontal_spacing=0.5,
+            pattern="iso",
+            polarization="V",
+        )
+
+    def _add_uav(self) -> None:
+        """Add the UAV as the scene transmitter."""
+
+        self.uav = Transmitter(
+            name="uav",
+            position=self.initial_uav_position,
+            display_radius=2.0,
+        )
+
+        self.scene.add(self.uav)
+
+    def _add_users(self) -> None:
+        """Add the ground users as scene receivers."""
+
+        for index, position in enumerate(self.user_positions):
+            user = Receiver(
+                name=f"user_{index}",
+                position=position,
+                display_radius=1.0,
+            )
+
+            self.scene.add(user)
+            self.users.append(user)
+
+    def _require_loaded_scene(self) -> None:
+        """Raise an error when the scene has not been loaded."""
+
+        if self.scene is None or self.uav is None:
+            raise RuntimeError(
+                "The scene has not been loaded. Call load() first."
+            )
+
+
+    def get_scene_bounds(
+        self,
+        margin_m: float = 0.0,
+    ) -> dict[str, float]:
+        """Return the horizontal bounds of all scene geometry."""
+
+        self._require_loaded_scene()
+
+        bbox = self.scene.mi_scene.bbox()
+
+        minimum = np.asarray(
+            bbox.min,
+            dtype=float,
+        ).reshape(-1)
+
+        maximum = np.asarray(
+            bbox.max,
+            dtype=float,
+        ).reshape(-1)
+
+        margin_m = float(margin_m)
+
+        bounds = {
+            "x_min": float(minimum[0] + margin_m),
+            "x_max": float(maximum[0] - margin_m),
+            "y_min": float(minimum[1] + margin_m),
+            "y_max": float(maximum[1] - margin_m),
+            "z_min": float(minimum[2]),
+            "z_max": float(maximum[2]),
+        }
+
+        if bounds["x_min"] >= bounds["x_max"]:
+            raise ValueError("Margin is too large for the scene width.")
+
+        if bounds["y_min"] >= bounds["y_max"]:
+            raise ValueError("Margin is too large for the scene height.")
+
+        return bounds
+
+    def _load_building_bounds(self) -> None:
+        """Load precomputed building bounding boxes from CSV"""
+
+        if self.building_bounds_path is None:
+            return
+
+        if not self.building_bounds_path.is_file():
+            raise FileNotFoundError(
+                "Building bounds file not found:"
+                f" {self.building_bounds_path}"
+            )
+
+        required_columns = {
+            "building_name",
+            "x_min",
+            "x_max",
+            "y_min",
+            "y_max",
+            "z_min",
+            "z_max",
+        }
+
+        with self.building_bounds_path.open(
+            "r", encoding="utf-8", newline="") as bounds_file:
+            reader = csv.DictReader(bounds_file)
+
+            if reader.fieldnames is None:
+                raise ValueError(
+                    "Building bounds CSV file is empty."
+                )
+            missing_columns = (required_columns - set(reader.fieldnames))
+            if missing_columns:
+                raise ValueError(
+                    f"Building bounds CSV file is missing columns: {missing_columns}"
+                )
+            bounds = []
+
+            for row in reader:
+                building = {
+                    "building_name": row["building_name"],
+                    "x_min": float(row["x_min"]),
+                    "x_max": float(row["x_max"]),
+                    "y_min": float(row["y_min"]),
+                    "y_max": float(row["y_max"]),
+                    "z_min": float(row["z_min"]),
+                    "z_max": float(row["z_max"]),
+                }
+                bounds.append(building)
+
+        self.building_bounds = bounds
+
+    def is_valid_uav_position(
+        self,
+        position: Sequence[float],
+    ) -> bool:
+        """Check if a UAV position is valid within the scene."""
+
+        x, y, z = self._validate_position(position)
+
+        if not (self.minimum_altitude_m <= z <= self.maximum_altitude_m):
+            return False
+
+        # Check scene boundaries.
+        bounds = self.get_scene_bounds()
+        if not (
+            bounds["x_min"] <= x <= bounds["x_max"]
+            and bounds["y_min"] <= y <= bounds["y_max"]):
+
+            return False
+
+        for building in self.building_bounds:
+            inside_expanded_footprint = (
+                building["x_min"] - self.horizontal_clearance_m <= x <= building["x_max"] + self.horizontal_clearance_m
+                and building["y_min"] - self.horizontal_clearance_m <= y <= building["y_max"] + self.horizontal_clearance_m
+            )
+            below_safe_roof = (
+                z <= building["z_max"] + self.vertical_clearance_m
+            )
+            if inside_expanded_footprint and below_safe_roof:
+                return False
+        return True
+        
+    @staticmethod
+    def _validate_position(
+        position: Sequence[float],
+    ) -> list[float]:
+        """Validate a three-dimensional position."""
+
+        if len(position) != 3:
+            raise ValueError(
+                "A position must contain exactly [x, y, z]."
+            )
+
+        return [
+            float(coordinate)
+            for coordinate in position
+        ]

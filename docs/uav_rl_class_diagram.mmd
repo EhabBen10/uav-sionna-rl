@@ -1,0 +1,114 @@
+classDiagram
+    class DQNAgent {
+        +observation_size: int
+        +num_actions: int
+        +learning_rate: float
+        +discount_factor: float
+        +epsilon_start: float
+        +epsilon_min: float
+        +epsilon_decay: float
+        +replay_memory_size: int
+        +mini_batch_size: int
+        +target_sync_rate: int
+        +epsilon: float
+        +policy_dqn: DQN
+        +target_dqn: DQN
+        +replay_memory: ReplayMemory
+        +optimizer
+        +loss_fn
+        +step_count: int
+        +__init__(...)
+        +select_action(state, training=True)
+        +store_transition(state, action, reward, next_state, done)
+        +optimize()
+        +decay_epsilon()
+        +update_target_network()
+    }
+
+    class DQN {
+        +fc1
+        +fc2
+        +__init__(state_dim, action_dim, hidden_dim=256)
+        +forward(x)
+    }
+
+    class ReplayMemory {
+        +memory
+        +__init__(maxlen, seed=None)
+        +append(transition)
+        +sample(sample_size)
+        +__len__()
+    }
+
+    class LinkMetrics {
+        +user_name: str
+        +received_power_dbm: float
+        +snr_db: float
+        +rate_bps: float
+    }
+
+    class SionnaChannel {
+        +scene
+        +receivers
+        +transmit_power_dbm: float
+        +bandwidth_hz: float
+        +temperature_k: float
+        +noise_figure_db: float
+        +num_subcarriers: int
+        +max_depth: int
+        +los: bool
+        +specular_reflection: bool
+        +diffuse_reflection: bool
+        +refraction: bool
+        +seed: int
+        +evaluate() list[LinkMetrics]
+        +_trace_paths()
+        +_compute_frequency_response(paths)
+        +_calculate_link_metrics(receiver, response)
+    }
+
+    class UAVScene {
+        +scene_path
+        +frequency_hz: float
+        +initial_uav_position
+        +user_positions
+        +building_bounds_path
+        +minimum_altitude_m: float
+        +maximum_altitude_m: float
+        +horizontal_clearance_m: float
+        +vertical_clearance_m: float
+        +building_bounds
+        +scene
+        +uav
+        +users
+        +load()
+        +move_uav(position)
+        +reset_uav()
+        +get_uav_position()
+        +get_user_positions()
+        +is_valid_uav_position(position)
+    }
+
+    class UAVPositioningEnv {
+        +ACTION_DIRECTIONS
+        +uav_scene: UAVScene
+        +channel: SionnaChannel
+        +movement_step: float
+        +max_steps: int
+        +action_space
+        +observation_space
+        +current_step: int
+        +__init__(...)
+        +_get_obs()
+        +_get_info(...)
+        +reset(...)
+        +_apply_action(action)
+        +_calculate_reward(metrics)
+        +step(action)
+    }
+
+    DQNAgent --> DQN
+    DQNAgent --> ReplayMemory
+    SionnaChannel --> LinkMetrics
+    UAVPositioningEnv --> UAVScene
+    UAVPositioningEnv --> SionnaChannel
