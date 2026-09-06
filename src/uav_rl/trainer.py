@@ -45,9 +45,11 @@ class DQNTrainer:
 
         self.env.action_space.seed(self.seed)
 
-    def train(self) -> None:
+    def train(self) -> list[dict]:
+        training_results = []
 
         for episode in range(self.num_episodes):
+            episode_rates_mbps = []
 
             if episode == 0:
                 state, _ = self.env.reset(seed=self.seed)
@@ -73,14 +75,13 @@ class DQNTrainer:
                     truncated,
                     info,
                 ) = self.env.step(action)
+                mean_rate_mbps = float(np.mean(info["rates_mbps"]))
+
+                episode_rates_mbps.append(mean_rate_mbps)
 
                 source = "random" if is_exploratory else "policy"
 
                 if episode in [0, 9, 19, 40, 49, 99]:
-                    mean_rate_mbps = float(
-                        np.mean(info["rates_mbps"])
-                    )
-
                     print(
                         f"Episode {episode + 1}, "
                         f"step {episode_length + 1}, "
@@ -91,6 +92,7 @@ class DQNTrainer:
                         f"rate={mean_rate_mbps:.2f} Mbps, "
                         f"epsilon={self.agent.epsilon:.3f}"
                     )
+                
 
                 done = terminated or truncated
 
@@ -123,6 +125,20 @@ class DQNTrainer:
                 mean_loss = 0.0
 
             self.episode_losses.append(mean_loss)
+            average_rate_mbps = float(
+                np.mean(episode_rates_mbps)
+            )
+
+            training_results.append(
+                {
+                    "episode": episode + 1,
+                    "total_reward": float(episode_reward),
+                    "average_rate_mbps": average_rate_mbps,
+                    "mean_loss": mean_loss,
+                    "epsilon": float(self.agent.epsilon),
+                    "episode_length": episode_length,
+                }
+            )
 
             print(
                 f"Episode {episode + 1}/{self.num_episodes} | "
@@ -130,8 +146,11 @@ class DQNTrainer:
                 f"loss={mean_loss:.4f} | "
                 f"epsilon={self.agent.epsilon:.3f}"
             )
+        return training_results
+        
 
-    def evaluate(self) -> None:
+    def evaluate(self) -> dict:
+        trajectory = []
         state, _ = self.env.reset(seed=self.seed)
 
         done = False
@@ -147,7 +166,14 @@ class DQNTrainer:
         print("=" * 80)
 
         while not done:
-            action, is_exploratory = self.agent.select_action(state, training=False,)
+            
+            # Q-values for the current state, before executing an action.
+            q_values = self.agent.get_q_values(state)
+
+            action, _ = self.agent.select_action(
+                state,
+                training=False,
+            )
             
             (
                 next_state,
@@ -166,7 +192,22 @@ class DQNTrainer:
 
             if mean_rate_mbps > best_rate_mbps:
                 best_rate_mbps = mean_rate_mbps
-                best_uav_position = info["uav_position"]
+                best_uav_position = info["uav_position"].copy()
+
+            trajectory.append(
+                {
+                    "step": step,
+                    "action": self.ACTION_NAMES[action],
+                    "uav_x": float(info["uav_position"][0]),
+                    "uav_y": float(info["uav_position"][1]),
+                    "uav_z": float(info["uav_position"][2]),
+                    "reward": float(reward),
+                    "rate_mbps": mean_rate_mbps,
+                    "movement_valid": bool(
+                        info["movement_valid"]
+                    ),
+                }
+            )
 
             print(
                 f"Evaluation step {step}, "
@@ -175,6 +216,7 @@ class DQNTrainer:
                 f"reward={reward:.3f}, "
                 f"rate={mean_rate_mbps:.2f} Mbps, "
                 f"movement_valid={info['movement_valid']}"
+                f"q_values={np.round(q_values, 2)}, "
             )
 
             state = next_state
@@ -189,3 +231,22 @@ class DQNTrainer:
         print(f"Final rate: {final_rate_mbps:.2f} Mbps")
         print(f"Best UAV position: {best_uav_position}")
         print(f"Final UAV position: {info['uav_position']}")
+        return {
+            "trajectory": trajectory,
+            "summary": {
+                "total_reward": float(total_reward),
+                "average_rate_mbps": average_rate_mbps,
+                "maximum_rate_mbps": float(
+                    best_rate_mbps
+                ),
+                "final_rate_mbps": final_rate_mbps,
+                "best_uav_position": [
+                    float(value)
+                    for value in best_uav_position
+                ],
+                "final_uav_position": [
+                    float(value)
+                    for value in info["uav_position"]
+                ],
+            },
+        }

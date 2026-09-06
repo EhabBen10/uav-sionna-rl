@@ -5,6 +5,7 @@ import torch
 import yaml
 import random
 
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SOURCE_ROOT))
@@ -16,6 +17,8 @@ from uav_rl.channel import SionnaChannel
 from uav_rl.environment import UAVPositioningEnv
 from uav_rl.scene import UAVScene
 from uav_rl.trainer import DQNTrainer
+from uav_rl.experiment import ExperimentManager
+
 
 
 def main() -> None:
@@ -35,11 +38,20 @@ def main() -> None:
     ray_tracing_config = config["ray_tracing"]
     environment_config = config["environment"]
     training_config = config["training"]
+    experiment_config = config["experiment"]
 
     scene_path = PROJECT_ROOT / scene_config["path"]
     building_bounds_path = (
         PROJECT_ROOT / scene_config["building_bounds_path"]
     )
+
+    output_root = (
+        PROJECT_ROOT
+        / experiment_config["output_root"]
+    )
+
+    run_name = experiment_config["run_name"]
+
 
     # 1. Scene
     uav_scene = UAVScene(
@@ -106,8 +118,45 @@ def main() -> None:
         seed=training_config["seed"],
     )
 
-    # 6. Train
-    trainer.train()
+    experiment = ExperimentManager(
+        output_root=output_root,
+        run_name=run_name,
+    )
+
+    
+    experiment.create_run_directory()
+    experiment.save_config(config)
+
+    training_results = trainer.train()
+
+    experiment.save_checkpoint(
+        agent.get_checkpoint_state()
+    )
+
+    experiment.save_training_metrics(
+        training_results
+    )
+
+    evaluation_results = trainer.evaluate()
+
+    experiment.save_evaluation_trajectory(
+        evaluation_results["trajectory"]
+    )
+
+    experiment.save_evaluation_summary(
+        evaluation_results["summary"]
+    )
+
+
+    # Eval
+    # checkpoint_state = experiment.load_checkpoint()
+
+    # agent.load_checkpoint_state(
+    #     checkpoint_state
+    # )
+
+    # # Evaluate without training or exploration.
+    # evaluation_results = trainer.evaluate()
 
 
 if __name__ == "__main__":

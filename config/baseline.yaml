@@ -31,10 +31,14 @@ ray_tracing:
   refraction: false
 
 environment:
-  maximum_steps: 50
+  maximum_steps: 80
+
+experiment:
+  output_root: outputs
+  run_name: oneuser_oneUav_time_centered_300ep_seed_80steps
 
 training:
-  episodes: 100
+  episodes: 300
   learning_rate: 0.001
   discount_factor: 0.99
 

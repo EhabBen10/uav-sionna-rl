@@ -165,3 +165,35 @@ class DQNAgent:
                 self.policy_dqn.state_dict()
             )
             self.step_count = 0
+
+    def get_checkpoint_state(self) -> dict:
+        return {
+            "policy_dqn_state_dict": self.policy_dqn.state_dict(),
+            "target_dqn_state_dict": self.target_dqn.state_dict(),
+            "optimizer_state_dict": self.optimizer.state_dict(),
+            "epsilon": self.epsilon,
+            "step_count": self.step_count,
+        }
+
+    def load_checkpoint_state(self, checkpoint_state: dict) -> None:
+        self.policy_dqn.load_state_dict(
+            checkpoint_state["policy_dqn_state_dict"]
+        )
+        self.target_dqn.load_state_dict(
+            checkpoint_state["target_dqn_state_dict"]
+        )
+        self.optimizer.load_state_dict(
+            checkpoint_state["optimizer_state_dict"]
+        )
+        self.epsilon = checkpoint_state["epsilon"]
+        self.step_count = checkpoint_state["step_count"]
+        self.target_dqn.eval()  # Ensure the target network is in evaluation mode after loading.
+
+    def get_q_values(self, state: np.ndarray,) -> np.ndarray:
+        state_tensor = torch.tensor(state,dtype=torch.float32,).unsqueeze(0)
+
+        with torch.no_grad():
+            q_values = self.policy_dqn(state_tensor)
+
+        return q_values.squeeze(0).numpy()
+

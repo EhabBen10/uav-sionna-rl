@@ -40,8 +40,8 @@ class UAVPositioningEnv(gym.Env):
 
         self.current_step = 0
 
-        # Observation: [uav_x, uav_y, uav_z, user1_x, user1_y, ...]
-        observation_size = 3 + 2 * self.num_users
+        # Observation: [uav_x, uav_y, uav_z, user1_x, user1_y, ..., time]
+        observation_size = 4 + 2 * self.num_users
 
         self.scene_bounds = self.uav_scene.get_scene_bounds()
         # Define what the agent can observe
@@ -89,6 +89,9 @@ class UAVPositioningEnv(gym.Env):
                 self._normalize_value(user_position[1], bounds["y_min"], bounds["y_max"])
             )
 
+        time_normalized = (2.0 * self.current_step / self.max_steps - 1.0
+)
+
         observation = np.concatenate(
             [
                 uav_normalized,
@@ -96,6 +99,7 @@ class UAVPositioningEnv(gym.Env):
                     user_normalized,
                     dtype=np.float32,
                 ),
+                np.asarray([time_normalized], dtype=np.float32,),
             ]
         ).astype(np.float32)
 
@@ -152,7 +156,7 @@ class UAVPositioningEnv(gym.Env):
         )
 
         mean_rate_mbps = float(np.mean(rates_mbps))
-        return mean_rate_mbps / 100.0
+        return mean_rate_mbps / 100.0 - 1.65
 
     def step(self, action: int):
         if not self.action_space.contains(action):
