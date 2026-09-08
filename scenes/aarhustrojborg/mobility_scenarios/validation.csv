@@ -1,0 +1,16 @@
+scenario_id,split,mover_id,number_of_users,start_node,destination_node,speed_mps,member_spacing_m,path_length_m,path_node_count
+validation_0000,validation,0,1,765,1966,1.123,0.0,317.46,22
+validation_0001,validation,0,1,752,1428,1.277,0.0,321.268,22
+validation_0002,validation,0,1,59,488,1.428,0.0,274.647,22
+validation_0003,validation,0,1,723,1537,1.343,0.0,266.201,15
+validation_0004,validation,0,1,825,1596,1.015,0.0,431.726,38
+validation_0005,validation,0,1,756,1236,1.554,0.0,357.015,35
+validation_0006,validation,0,1,515,1886,1.232,0.0,340.822,15
+validation_0007,validation,0,1,1395,1774,1.029,0.0,495.642,26
+validation_0008,validation,0,1,1942,1243,1.569,0.0,178.325,23
+validation_0009,validation,0,1,1814,1626,1.129,0.0,435.822,51
+validation_0010,validation,0,1,436,1159,1.227,0.0,464.237,25
+validation_0011,validation,0,1,1994,1276,1.415,0.0,403.619,18
+validation_0012,validation,0,1,1685,1651,1.557,0.0,379.118,26
+validation_0013,validation,0,1,437,1325,1.43,0.0,213.421,11
+validation_0014,validation,0,1,1438,740,1.071,0.0,394.828,12

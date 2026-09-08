@@ -1,0 +1,14 @@
+# Core scientific packages
+numpy
+scipy
+pyyaml
+
+# Reinforcement learning
+gymnasium
+
+# Wireless channel / ray tracing
+sionna==2.0.1
+sionna-rt==2.0.1
+
+# Plotting
+matplotlib
