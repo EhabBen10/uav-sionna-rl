@@ -300,7 +300,7 @@ class UserMover:
     def __init__(self, network: MobilityNetwork, path_nodes: list[int], speed_mps: float,
                  number_of_users: int, member_spacing_m: float = 1.0) -> None:
         speed_mps = float(speed_mps)
-        memeber_spacing_m = float(memeber_spacing_m)
+        member_spacing_m = float(member_spacing_m)
         
         self.speed_mps = speed_mps
         self.member_spacing_m = member_spacing_m
@@ -352,4 +352,61 @@ class UserMover:
         self.route_follower.reset()
         return self.positions
 
-    
+class MobilityManager:
+    """Coordinate all independently moving users and groups."""
+
+    def __init__(self, user_movers: list[UserMover]) -> None:
+        if not user_movers:
+            raise ValueError(
+                "MobilityManager requires at least one UserMover"
+            )
+
+        for mover in user_movers:
+            if not isinstance(mover, UserMover):
+                raise TypeError(
+                    "Every mobility manager item must be a UserMover"
+                )
+
+        # Copy the list so outside code cannot change which movers are
+        # managed without going through the manager.
+        self.user_movers = list(user_movers)
+        self.number_of_users = sum(
+            mover.number_of_users
+            for mover in self.user_movers
+        )
+
+    @property
+    def positions(self) -> np.ndarray:
+        """Return every user position in stable mover/member order."""
+        return np.vstack(
+            [mover.positions for mover in self.user_movers]
+        )
+
+    @property
+    def all_finished(self) -> bool:
+        return all(
+            mover.is_finished
+            for mover in self.user_movers
+        )
+
+    def advance(self, time_step_s: float) -> np.ndarray:
+        """Advance all movers by the same amount of simulation time."""
+        time_step_s = float(time_step_s)
+
+        if not np.isfinite(time_step_s):
+            raise ValueError("Time step must be finite")
+
+        if time_step_s < 0.0:
+            raise ValueError("Time step cannot be negative")
+
+        for mover in self.user_movers:
+            mover.advance(time_step_s)
+
+        return self.positions
+
+    def reset(self) -> np.ndarray:
+        """Return every mover to the beginning of its path."""
+        for mover in self.user_movers:
+            mover.reset()
+
+        return self.positions
