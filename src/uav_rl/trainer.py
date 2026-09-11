@@ -149,9 +149,9 @@ class DQNTrainer:
         return training_results
         
 
-    def evaluate(self) -> dict:
+    def evaluate(self,env: UAVPositioningEnv,scenario_id: str,) -> dict:
         trajectory = []
-        state, _ = self.env.reset(seed=self.seed)
+        state, _ = env.reset(seed=self.seed,options={"scenario_id": scenario_id},)
 
         done = False
         step = 0
@@ -181,7 +181,8 @@ class DQNTrainer:
                 terminated,
                 truncated,
                 info,
-            ) = self.env.step(action)
+            ) = env.step(action)
+            
 
             done = terminated or truncated
             step += 1

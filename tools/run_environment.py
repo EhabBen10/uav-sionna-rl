@@ -5,7 +5,6 @@ import torch
 import yaml
 import random
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SOURCE_ROOT))
@@ -18,6 +17,8 @@ from uav_rl.environment import UAVPositioningEnv
 from uav_rl.scene import UAVScene
 from uav_rl.trainer import DQNTrainer
 from uav_rl.experiment import ExperimentManager
+from uav_rl.mobility import MobilityNetwork
+from uav_rl.scenarios import ScenarioDataset
 
 
 
@@ -33,7 +34,7 @@ def main() -> None:
 
     scene_config = config["scene"]
     uav_config = config["uav"]
-    users_config = config["users"]
+    mobility_config = config["mobility"]
     communication_config = config["communication"]
     ray_tracing_config = config["ray_tracing"]
     environment_config = config["environment"]
@@ -50,6 +51,27 @@ def main() -> None:
         / experiment_config["output_root"]
     )
 
+    network = MobilityNetwork.from_csv(
+        PROJECT_ROOT / mobility_config["routes_path"]
+    )
+
+    scenarios_directory = (
+        PROJECT_ROOT / mobility_config["scenarios_directory"]
+    )
+
+    datasets = {
+        split: ScenarioDataset(
+            csv_path=scenarios_directory / f"{split}.csv",
+            network=network,
+            expected_users=mobility_config["number_of_users"],
+        )
+        for split in ("train", "validation", "test")
+    }
+
+    initial_manager = datasets["train"].create_manager(
+        datasets["train"].scenario_ids[0]
+    )
+
     run_name = experiment_config["run_name"]
 
 
@@ -58,7 +80,7 @@ def main() -> None:
         scene_path=scene_path,
         frequency_hz=scene_config["frequency_hz"],
         initial_uav_position=uav_config["initial_position"],
-        user_positions=users_config["positions"],
+        user_positions=initial_manager.positions.tolist(),
         building_bounds_path=building_bounds_path,
         minimum_altitude_m=uav_config["minimum_altitude_m"],
         maximum_altitude_m=uav_config["maximum_altitude_m"],
@@ -89,14 +111,25 @@ def main() -> None:
     )
 
     # 3. Environment
+    validation_env = UAVPositioningEnv(
+        uav_scene=uav_scene,
+        channel=channel,
+        scenarios=datasets["validation"],
+        movement_step=uav_config["movement_step_m"],
+        max_steps=environment_config["maximum_steps"],
+        time_step_s=mobility_config["time_step_s"],
+    )
+
+    # Training environment
     env = UAVPositioningEnv(
         uav_scene=uav_scene,
         channel=channel,
+        scenarios=datasets["train"],
         movement_step=uav_config["movement_step_m"],
         max_steps=environment_config["maximum_steps"],
+        time_step_s=mobility_config["time_step_s"],
     )
 
-    # 4. Agent
     agent = DQNAgent(
         observation_size=env.observation_space.shape[0],
         num_actions=env.action_space.n,
@@ -110,7 +143,6 @@ def main() -> None:
         target_sync_rate=training_config["target_sync_rate"],
     )
 
-    # 5. Trainer
     trainer = DQNTrainer(
         env=env,
         agent=agent,
@@ -122,41 +154,39 @@ def main() -> None:
         output_root=output_root,
         run_name=run_name,
     )
-
-    
     experiment.create_run_directory()
     experiment.save_config(config)
 
     training_results = trainer.train()
 
-    experiment.save_checkpoint(
-        agent.get_checkpoint_state()
-    )
+    experiment.save_checkpoint(agent.get_checkpoint_state())
+    experiment.save_training_metrics(training_results)
 
-    experiment.save_training_metrics(
-        training_results
-    )
+    validation_summaries = []
 
-    evaluation_results = trainer.evaluate()
+    for scenario_id in datasets["validation"].scenario_ids:
+        result = trainer.evaluate(
+            env=validation_env,
+            scenario_id=scenario_id,
+        )
 
-    experiment.save_evaluation_trajectory(
-        evaluation_results["trajectory"]
-    )
+        validation_summaries.append({
+            "scenario_id": scenario_id,
+            **result["summary"],
+        })
 
-    experiment.save_evaluation_summary(
-        evaluation_results["summary"]
-    )
+    mean_rate = float(np.mean([
+        result["average_rate_mbps"]
+        for result in validation_summaries
+    ]))
 
+    print(f"Validation mean rate: {mean_rate:.2f} Mbps")
 
-    # Eval
-    # checkpoint_state = experiment.load_checkpoint()
-
-    # agent.load_checkpoint_state(
-    #     checkpoint_state
-    # )
-
-    # # Evaluate without training or exploration.
-    # evaluation_results = trainer.evaluate()
+    experiment.save_evaluation_summary({
+        "split": "validation",
+        "average_rate_mbps": mean_rate,
+        "scenario_summaries": validation_summaries,
+    })
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import gymnasium as gym
 
 from uav_rl.channel import SionnaChannel
 from uav_rl.scene import UAVScene
+from uav_rl.scenarios import ScenarioDataset
 
 class UAVPositioningEnv(gym.Env):
 
@@ -23,14 +24,27 @@ class UAVPositioningEnv(gym.Env):
     def __init__(self,
                 uav_scene: UAVScene,
                 channel: SionnaChannel,
+                scenarios: ScenarioDataset,
                 movement_step: float = 5.0,
                 max_steps: int = 200,
+                time_step_s: float = 1.0,
                  ) -> None:
         super().__init__()
         self.uav_scene = uav_scene
         self.channel = channel
 
         self.num_users = len(self.uav_scene.user_positions)
+
+        self.scenarios = scenarios
+        self.mobility_manager = None
+        self.scenario_id = None
+        self.time_step_s = float(time_step_s)
+
+        if(not np.isfinite(time_step_s) or self.time_step_s <= 0):
+            raise ValueError("time_step_s must be positive and finite")
+        
+        if self.num_users != scenarios.number_of_users:
+            raise ValueError("Scene reciver vount must match scenario user count")
 
         self.movement_step = movement_step
         self.max_steps = max_steps
@@ -118,6 +132,7 @@ class UAVPositioningEnv(gym.Env):
             "step": self.current_step,
             "reward": reward,
             "movement_valid": movement_valid,
+            "scenario_id": self.scenario_id
         }
 
         if metrics is not None:
@@ -133,14 +148,24 @@ class UAVPositioningEnv(gym.Env):
 
     def reset(self,seed=None, options=None,):
         super().reset(seed=seed)
+        options = options or {}
+
+        scenario_id = options.get("scenario_id")
+        if scenario_id is None:
+            scenario_id = self.scenarios.sample_id(self.np_random)
+
+        self.mobility_manager = self.scenarios.create_manager(
+            scenario_id
+        )
+        self.scenario_id = scenario_id
         self.current_step = 0
 
         self.uav_scene.reset_uav()
+        self.uav_scene.set_user_positions(
+            self.mobility_manager.positions
+        )
 
-        observation = self._get_obs()
-        info = self._get_info()
-
-        return observation, info
+        return self._get_obs(), self._get_info()
 
     def _apply_action(self, action: int) -> bool:
         direction = self.ACTION_DIRECTIONS[action]
@@ -159,27 +184,38 @@ class UAVPositioningEnv(gym.Env):
         return mean_rate_mbps / 100.0 - 1.65
 
     def step(self, action: int):
+        if self.mobility_manager is None:
+            raise RuntimeError("Call reset() before step().")
+
         if not self.action_space.contains(action):
             raise ValueError(f"Invalid action: {action}")
-        # 1. Execute the action.
-        movement_valid =self._apply_action(action)
 
-        # 2. Evaluate the wireless links at the new UAV position.
+        # Move the UAV and users during this simulation timestep.
+        movement_valid = self._apply_action(action)
+
+        positions = self.mobility_manager.advance(
+            self.time_step_s
+        )
+        self.uav_scene.set_user_positions(positions)
+
+        # Evaluate links after both UAV and users have moved.
         metrics = self.channel.evaluate()
-
-        # 3. Calculate the reward from the channel performance.
         reward = self._calculate_reward(metrics)
 
         if not movement_valid:
-            reward -= 0.2  # Penalty for invalid movement
+            reward -= 0.2
 
-        # 4. Advance the environment time.
         self.current_step += 1
+
+        # Fixed-duration episode. Users stop at their destinations.
         terminated = False
         truncated = self.current_step >= self.max_steps
 
-        # 5. Construct the next state.
         observation = self._get_obs()
-        info = self._get_info(metrics=metrics, reward=reward, movement_valid=movement_valid)
+        info = self._get_info(
+            metrics=metrics,
+            reward=reward,
+            movement_valid=movement_valid,
+        )
 
         return observation, reward, terminated, truncated, info

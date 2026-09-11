@@ -11,10 +11,11 @@ uav:
   vertical_clearance_m: 5.0
   movement_step_m: 5.0
 
-users:
-  positions:
-    - [236.503, 80.089, 1.500]
-    # - [161.35649999999998, 88.089, 1.5]
+mobility:
+  routes_path: scenes/aarhustrojborg/mobility_routes.csv
+  scenarios_directory: scenes/aarhustrojborg/mobility_scenarios
+  number_of_users: 6
+  time_step_s: 1.0
 
 communication:
   transmit_power_dbm: 30
@@ -35,7 +36,7 @@ environment:
 
 experiment:
   output_root: outputs
-  run_name: oneuser_oneUav_time_centered_300ep_seed_80steps_depth3
+  run_name: six_users_mixed_groups_seed41
 
 training:
   episodes: 300

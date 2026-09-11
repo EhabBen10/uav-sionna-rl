@@ -29,20 +29,20 @@ OUTPUT_DIRECTORY = (
 RANDOM_SEED = 41
 
 SCENARIOS_PER_SPLIT = {
-    "train": 70,
-    "validation": 15,
-    "test": 15,
+    "train": 500,
+    "validation": 50,
+    "test": 50,
 }
 
-# Each value represents one independently moving unit.
-#
-# (1,)       = one independent user
-# (1, 1, 1) = three independent users
-# (5,)       = one group containing five users
-# (1, 1, 4) = two independent users and one four-user group
-#
-# Keep the total number of users fixed for one DQN experiment.
-MOVER_GROUP_SIZES = (1,)
+GROUP_CONFIGURATIONS = [
+    (1, 1, 1, 1, 1, 1),  # Six independent users
+    (1, 1, 1, 3),        # Three individuals + one group of three
+    (1, 1, 2, 2),        # Two individuals + two pairs
+    (1, 1, 4),           # Two individuals + one group of four
+    (2, 2, 2),           # Three pairs
+    (3, 3),              # Two groups of three
+    (6,),                # One group of six
+]
 
 MIN_SPEED_MPS = 1.0
 MAX_SPEED_MPS = 1.6
@@ -175,9 +175,13 @@ def generate_split(
         # the same start or destination node.
         unavailable_endpoints: set[int] = set()
 
-        for mover_id, number_of_users in enumerate(
-            MOVER_GROUP_SIZES
-        ):
+        # Randomly choose one configuration for this scenario.
+        configuration_index = int(
+            rng.integers(len(GROUP_CONFIGURATIONS))
+        )
+        group_sizes = GROUP_CONFIGURATIONS[configuration_index]
+
+        for mover_id, number_of_users in enumerate(group_sizes):
             (
                 start_node,
                 destination_node,
@@ -311,7 +315,7 @@ def main() -> None:
     )
     print(
         "Users per scenario: "
-        f"{sum(MOVER_GROUP_SIZES)}"
+        f"{sum(GROUP_CONFIGURATIONS[0])}"
     )
     print()
 

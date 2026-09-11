@@ -132,6 +132,25 @@ class UAVScene:
             for user in self.users
         ]
 
+    def set_user_positions(self, positions) -> None:
+        """Update all existing ground-user receivers"""
+        self._require_loaded_scene()
+
+        positions = np.asarray(positions,dtype=float)
+        expected_shape = (len(self.users), 3)
+        if positions.shape != expected_shape:
+            raise ValueError(
+                f"Expected user positions with shape "
+                f"{expected_shape}, got {positions.shape}.")
+        
+        if not np.all(np.isfinite(positions)):
+            raise ValueError("User positions must be finite")
+        
+        for receiver, position in zip(self.users, positions):
+            receiver.position = position.tolist()
+
+        self.user_positions = positions.tolist()
+
     def _configure_antennas(self) -> None:
         """Configure simple antennas for pipeline validation. Might change later to more realistic antennas."""
 
