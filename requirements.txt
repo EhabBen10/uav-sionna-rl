@@ -3,6 +3,7 @@ numpy
 scipy
 pyyaml
 pandas
+tqdm
 
 # Reinforcement learning
 gymnasium

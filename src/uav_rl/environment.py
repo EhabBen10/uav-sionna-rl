@@ -160,10 +160,10 @@ class UAVPositioningEnv(gym.Env):
         self.scenario_id = scenario_id
         self.current_step = 0
 
-        self.uav_scene.reset_uav()
         self.uav_scene.set_user_positions(
             self.mobility_manager.positions
         )
+        self.uav_scene.reset_uav()
 
         return self._get_obs(), self._get_info()
 

@@ -4,7 +4,7 @@ scene:
   frequency_hz: 3500000000.0
 
 uav:
-  initial_position: [24.52, -30.501, 50]
+  initial_altitude_m: 50.0
   minimum_altitude_m: 50.0
   maximum_altitude_m: 122.0
   horizontal_clearance_m: 5.0

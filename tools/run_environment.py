@@ -79,7 +79,7 @@ def main() -> None:
     uav_scene = UAVScene(
         scene_path=scene_path,
         frequency_hz=scene_config["frequency_hz"],
-        initial_uav_position=uav_config["initial_position"],
+        initial_altitude_m=uav_config["initial_altitude_m"],
         user_positions=initial_manager.positions.tolist(),
         building_bounds_path=building_bounds_path,
         minimum_altitude_m=uav_config["minimum_altitude_m"],

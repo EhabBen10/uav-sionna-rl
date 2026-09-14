@@ -91,7 +91,7 @@ def create_scene(config: dict, initial_user_positions) -> UAVScene:
     uav_scene = UAVScene(
         scene_path=resolve_project_path(scene_config["path"]),
         frequency_hz=scene_config["frequency_hz"],
-        initial_uav_position=uav_config["initial_position"],
+        initial_altitude_m=uav_config["initial_altitude_m"],
         user_positions=initial_user_positions,
         building_bounds_path=resolve_project_path(
             scene_config["building_bounds_path"]
