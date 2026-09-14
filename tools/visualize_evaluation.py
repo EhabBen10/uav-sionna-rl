@@ -15,14 +15,17 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SOURCE_ROOT))
 
-CONFIG_PATH = PROJECT_ROOT / "config" / "baseline.yaml"
+RUN_DIRECTORY = PROJECT_ROOT / "outputs" / "six_users_mixed_groups_seed41"
+SCENARIO_ID = "validation_0001"
 GIF_FPS = 4.0
 RENDER_RESOLUTION = (700, 700)
 RENDER_SAMPLES = 32
 
-from sionna.rt import Camera  # noqa: E402
+from typing import TYPE_CHECKING
 
-from uav_rl.scene import UAVScene  # noqa: E402
+if TYPE_CHECKING:
+    from sionna.rt import Camera
+    from uav_rl.scene import UAVScene
 
 
 def load_config(path: Path) -> dict:
@@ -51,17 +54,37 @@ def resolve_project_path(path_value: str) -> Path:
     return path if path.is_absolute() else PROJECT_ROOT / path
 
 
-def get_selected_run_directory() -> Path:
-    baseline_config = load_config(CONFIG_PATH)
-    experiment_config = baseline_config["experiment"]
-
-    return (
-        resolve_project_path(experiment_config["output_root"])
-        / experiment_config["run_name"]
-    )
+def user_positions(rows: list[dict[str, str]]) -> list[list[float]]:
+    return [[float(row[key]) for key in ("x", "y", "z")] for row in rows]
 
 
-def create_scene(config: dict) -> UAVScene:
+def group_user_frames(user_rows, trajectory, expected_users):
+    """Require one complete, consistently ordered user frame per UAV frame."""
+    frames = {}
+    for row in user_rows:
+        frames.setdefault(int(row["step"]), []).append(row)
+    steps = [int(row["step"]) for row in trajectory]
+    if len(steps) != len(set(steps)) or set(steps) != set(frames):
+        raise ValueError("Missing or duplicate trajectory timesteps.")
+    for uav_row in trajectory:
+        step = int(uav_row["step"])
+        rows = frames[step]
+        rows.sort(key=lambda row: int(row["user_id"]))
+        if [int(row["user_id"]) for row in rows] != list(range(expected_users)):
+            raise ValueError(f"Step {step}: missing or duplicate user IDs.")
+        for row in [uav_row, *rows]:
+            if row["scenario_id"] != SCENARIO_ID:
+                raise ValueError("Unexpected scenario ID.")
+            if row["controller"] != uav_row["controller"]:
+                raise ValueError("User and UAV controllers differ.")
+            if abs(float(row["time_s"]) - float(uav_row["time_s"])) > 1e-6:
+                raise ValueError(f"Step {step}: timestamps differ.")
+    return frames
+
+
+def create_scene(config: dict, initial_user_positions) -> UAVScene:
+    from uav_rl.scene import UAVScene
+
     scene_config = config["scene"]
     uav_config = config["uav"]
 
@@ -69,7 +92,7 @@ def create_scene(config: dict) -> UAVScene:
         scene_path=resolve_project_path(scene_config["path"]),
         frequency_hz=scene_config["frequency_hz"],
         initial_uav_position=uav_config["initial_position"],
-        user_positions=config["users"]["positions"],
+        user_positions=initial_user_positions,
         building_bounds_path=resolve_project_path(
             scene_config["building_bounds_path"]
         ),
@@ -89,11 +112,12 @@ def create_scene(config: dict) -> UAVScene:
 
 
 def create_camera(
-    config: dict,
     trajectory: list[dict[str, str]],
+    user_rows: list[dict[str, str]],
 ) -> Camera:
-    positions = [config["uav"]["initial_position"]]
-    positions.extend(config["users"]["positions"])
+    from sionna.rt import Camera
+
+    positions = user_positions(user_rows)
     positions.extend(
         [
             float(row["uav_x"]),
@@ -118,7 +142,7 @@ def create_camera(
     camera_position = [
         center_x - 0.35 * horizontal_span,
         center_y - 0.55 * horizontal_span,
-        1.65 * horizontal_span,
+        1.8 * horizontal_span,
     ]
 
     return Camera(
@@ -127,42 +151,37 @@ def create_camera(
     )
 
 
-def add_information_panel(image_path: Path, row: dict[str, str]) -> None:
+def add_information_panel(image_path: Path, row: dict[str, str], users) -> None:
     with Image.open(image_path) as rendered_image:
         image = rendered_image.convert("RGB")
-
-    panel_height = 58
-    framed_image = Image.new(
-        "RGB",
-        (image.width, image.height + panel_height),
-        color=(245, 245, 245),
-    )
-    framed_image.paste(image, (0, panel_height))
-
+    rates = [float(user["rate_mbps"]) for user in users]
+    reward = f"{float(row['reward']):.3f}" if row["reward"] else "N/A"
+    valid = row["movement_valid"] or "N/A"
+    lines = [
+        f"{SCENARIO_ID} | time: {float(row['time_s']):.0f} s | "
+        f"step: {row['step']} | action: {row['action']}",
+        f"Altitude: {float(row['uav_z']):.1f} m | "
+        f"movement valid: {valid} | reward: {reward}",
+        f"Calculated link rate: mean {sum(rates) / len(rates):.1f} Mbps | "
+        f"minimum {min(rates):.1f} Mbps",
+        " | ".join(f"U{user['user_id']}: {float(user['rate_mbps']):.1f}"
+                   for user in users) + " Mbps",
+    ]
+    framed_image = Image.new("RGB", (image.width, image.height + 100),
+                             color=(245, 245, 245))
+    framed_image.paste(image, (0, 100))
     draw = ImageDraw.Draw(framed_image)
-    draw.text(
-        (14, 10),
-        (
-            f"Step {int(row['step'])} | action: {row['action']} | "
-            f"rate: {float(row['rate_mbps']):.2f} Mbps"
-        ),
-        fill=(10, 10, 10),
-    )
-    draw.text(
-        (14, 32),
-        (
-            f"reward: {float(row['reward']):.3f} | "
-            f"altitude: {float(row['uav_z']):.1f} m | "
-            f"valid movement: {row['movement_valid']}"
-        ),
-        fill=(10, 10, 10),
-    )
+    for index, text in enumerate(lines):
+        draw.text((12, 8 + index * 22), text, fill=(10, 10, 10))
     framed_image.save(image_path)
 
 
 def create_gif(frame_paths: list[Path], output_path: Path) -> None:
     duration_ms = round(1000.0 / GIF_FPS)
-    images = [Image.open(path).convert("RGB") for path in frame_paths]
+    images = []
+    for path in frame_paths:
+        with Image.open(path) as frame:
+            images.append(frame.convert("RGB"))
 
     try:
         images[0].save(
@@ -179,19 +198,26 @@ def create_gif(frame_paths: list[Path], output_path: Path) -> None:
 
 
 def main() -> None:
-    run_directory = get_selected_run_directory()
+    run_directory = RUN_DIRECTORY
+    recording_directory = run_directory / "detailed_evaluation" / SCENARIO_ID
 
     # The configuration stored with the run describes the exact experiment
     # being animated, even if baseline.yaml was edited afterward.
     config = load_config(run_directory / "config.yaml")
     trajectory = load_trajectory(
-        run_directory / "evaluation_trajectory.csv"
+        recording_directory / "uav_trajectory.csv"
     )
 
+    trajectory.sort(key=lambda row: int(row["step"]))
+    user_rows = load_trajectory(recording_directory / "user_trajectories.csv")
+    frames = group_user_frames(
+        user_rows, trajectory, int(config["mobility"]["number_of_users"])
+    )
     print("Loading the Sionna scene...")
-    uav_scene = create_scene(config)
-    camera = create_camera(config, trajectory)
-    gif_path = run_directory / "evaluation_animation.gif"
+    first_step = int(trajectory[0]["step"])
+    uav_scene = create_scene(config, user_positions(frames[first_step]))
+    camera = create_camera(trajectory, user_rows)
+    gif_path = recording_directory / "evaluation_animation.gif"
 
     with TemporaryDirectory(prefix="uav_sionna_frames_") as temporary_dir:
         temporary_directory = Path(temporary_dir)
@@ -209,6 +235,9 @@ def main() -> None:
                     f"{position}"
                 )
 
+            users = frames[int(row["step"])]
+            uav_scene.set_user_positions(user_positions(users))
+
             frame_path = temporary_directory / f"frame_{frame_index:03d}.png"
             uav_scene.scene.render_to_file(
                 camera=camera,
@@ -218,7 +247,7 @@ def main() -> None:
                 show_devices=True,
                 show_orientations=False,
             )
-            add_information_panel(frame_path, row)
+            add_information_panel(frame_path, row, users)
             frame_paths.append(frame_path)
             print(f"Rendered step {frame_index}/{len(trajectory)}")
 

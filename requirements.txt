@@ -2,6 +2,7 @@
 numpy
 scipy
 pyyaml
+pandas
 
 # Reinforcement learning
 gymnasium
