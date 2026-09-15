@@ -17,6 +17,13 @@ mobility:
   number_of_users: 6
   time_step_s: 1.0
 
+demand:
+  minimum_mbps: 22.62
+  maximum_mbps: 42.57
+  generation_seed: 41
+  allocation: equal_airtime
+  queueing: false
+
 communication:
   transmit_power_dbm: 30
   bandwidth_hz: 20000000.0
