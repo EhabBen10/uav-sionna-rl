@@ -77,23 +77,66 @@ def load_recordings(output, steps, users):
     return rates, initializations, completed
 
 
+def configuration_for_movers(movers):
+    """Name a scenario by its sorted group sizes."""
+    return "+".join(
+        str(size)
+        for size in sorted(mover["number_of_users"] for mover in movers)
+    )
+
+
+def select_scenarios_per_configuration(dataset, count, seed):
+    """Select a reproducible, balanced sample of whole scenarios."""
+    by_configuration = {}
+    for scenario_id in dataset.scenario_ids:
+        configuration = configuration_for_movers(dataset.scenarios[scenario_id])
+        by_configuration.setdefault(configuration, []).append(scenario_id)
+
+    rng = np.random.default_rng(seed)
+    selected_by_configuration = {}
+    for configuration, ids in sorted(by_configuration.items()):
+        if len(ids) < count:
+            raise ValueError(
+                f"{configuration} has only {len(ids)} scenarios; requested {count}."
+            )
+        selected_by_configuration[configuration] = sorted(
+            rng.choice(sorted(ids), size=count, replace=False).tolist()
+        )
+
+    # Interleave configurations so --limit is useful for a balanced smoke run.
+    ordered_ids = tuple(
+        selected_by_configuration[configuration][index]
+        for index in range(count)
+        for configuration in sorted(selected_by_configuration)
+    )
+    return ordered_ids, selected_by_configuration
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--per-configuration",
+        type=int,
+        default=20,
+        help="Random training scenarios per mobility configuration; default: 20.",
+    )
     parser.add_argument(
         "--limit",
         type=int,
         default=None,
-        help="Number of scenarios to process; default: all.",
+        help="Process only the first N selected scenarios for a smoke run; default: all selected.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=PROJECT_ROOT / "outputs" / "demand_calibration",
+        default=PROJECT_ROOT / "outputs" / "demand_calibration_stratified20",
     )
     args = parser.parse_args()
 
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive.")
+    if args.per_configuration < 1:
+        parser.error("--per-configuration must be positive.")
 
     config_path = PROJECT_ROOT / "config" / "baseline.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
@@ -120,7 +163,24 @@ def main() -> None:
         expected_users=mobility_config["number_of_users"],
     )
 
-    scenario_ids = dataset.scenario_ids
+    dummy_demand_mbps = (
+    float(config["demand"]["minimum_mbps"])
+    + float(config["demand"]["maximum_mbps"])
+    ) / 2
+
+    dataset.demands = {
+        scenario_id: np.full(
+            dataset.number_of_users,
+            dummy_demand_mbps,
+            dtype=np.float32,
+        )
+        for scenario_id in dataset.scenario_ids
+    }
+
+    selected_ids, selected_by_configuration = select_scenarios_per_configuration(
+        dataset, args.per_configuration, seed
+    )
+    scenario_ids = selected_ids
     if args.limit is not None:
         scenario_ids = scenario_ids[:args.limit]
 
@@ -136,6 +196,14 @@ def main() -> None:
         "resource_sharing": "equal_airtime",
         "measurement_timing": "after_step",
         "queueing": False,
+        "demand_role": "fixed_dummy_for_environment_interface; service measurements are demand-independent",
+        "selection": {
+            "method": "random_without_replacement_per_configuration",
+            "seed": seed,
+            "per_configuration": args.per_configuration,
+            "selected_by_configuration": selected_by_configuration,
+            "processing_order": list(selected_ids),
+        },
     }
 
     if manifest_path.exists():
@@ -183,6 +251,8 @@ def main() -> None:
         movement_step=uav_config["movement_step_m"],
         max_steps=config["environment"]["maximum_steps"],
         time_step_s=mobility_config["time_step_s"],
+        demand_minimum_mbps=config["demand"]["minimum_mbps"],
+        demand_maximum_mbps=config["demand"]["maximum_mbps"],
     )
 
     fields = [
@@ -232,13 +302,7 @@ def main() -> None:
         )
         initial_uav = np.asarray(info["uav_position"], dtype=float)
 
-        configuration = "+".join(
-            str(size)
-            for size in sorted(
-                mover["number_of_users"]
-                for mover in dataset.scenarios[scenario_id]
-            )
-        )
+        configuration = configuration_for_movers(dataset.scenarios[scenario_id])
 
         temporary_path = csv_path.with_suffix(".csv.tmp")
         row_count = 0

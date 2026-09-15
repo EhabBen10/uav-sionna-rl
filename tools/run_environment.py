@@ -35,6 +35,7 @@ def main() -> None:
     scene_config = config["scene"]
     uav_config = config["uav"]
     mobility_config = config["mobility"]
+    demand_config = config["demand"]
     communication_config = config["communication"]
     ray_tracing_config = config["ray_tracing"]
     environment_config = config["environment"]
@@ -64,6 +65,7 @@ def main() -> None:
             csv_path=scenarios_directory / f"{split}.csv",
             network=network,
             expected_users=mobility_config["number_of_users"],
+            demands_path=scenarios_directory / f"{split}_demands.csv",
         )
         for split in ("train", "validation", "test")
     }
@@ -118,6 +120,8 @@ def main() -> None:
         movement_step=uav_config["movement_step_m"],
         max_steps=environment_config["maximum_steps"],
         time_step_s=mobility_config["time_step_s"],
+        demand_minimum_mbps=demand_config["minimum_mbps"],
+        demand_maximum_mbps=demand_config["maximum_mbps"],
     )
 
     # Training environment
@@ -128,6 +132,8 @@ def main() -> None:
         movement_step=uav_config["movement_step_m"],
         max_steps=environment_config["maximum_steps"],
         time_step_s=mobility_config["time_step_s"],
+        demand_minimum_mbps=demand_config["minimum_mbps"],
+        demand_maximum_mbps=demand_config["maximum_mbps"],
     )
 
     agent = DQNAgent(
@@ -179,12 +185,17 @@ def main() -> None:
         result["average_rate_mbps"]
         for result in validation_summaries
     ]))
+    mean_satisfaction = float(np.mean([
+        result["mean_satisfaction"] for result in validation_summaries
+    ]))
 
     print(f"Validation mean rate: {mean_rate:.2f} Mbps")
+    print(f"Validation mean satisfaction: {mean_satisfaction:.3f}")
 
     experiment.save_evaluation_summary({
         "split": "validation",
         "average_rate_mbps": mean_rate,
+        "mean_satisfaction": mean_satisfaction,
         "scenario_summaries": validation_summaries,
     })
 

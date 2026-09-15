@@ -24,6 +24,7 @@ OUTPUT_DIRECTORY = (
     / "scenes"
     / "aarhustrojborg"
     / "mobility_scenarios"
+    / "300steps"
 )
 
 RANDOM_SEED = 41
@@ -47,7 +48,7 @@ GROUP_CONFIGURATIONS = [
 MIN_SPEED_MPS = 1.0
 MAX_SPEED_MPS = 1.6
 
-MIN_PATH_LENGTH_M = 120.0
+MIN_PATH_LENGTH_M = 340.0
 MAX_PATH_LENGTH_M = 500.0
 
 GROUP_MEMBER_SPACING_M = 1.0

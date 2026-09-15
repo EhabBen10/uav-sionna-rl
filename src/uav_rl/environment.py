@@ -28,6 +28,8 @@ class UAVPositioningEnv(gym.Env):
                 movement_step: float = 5.0,
                 max_steps: int = 200,
                 time_step_s: float = 1.0,
+                demand_minimum_mbps: float = 22.62,
+                demand_maximum_mbps: float = 42.57,
                  ) -> None:
         super().__init__()
         self.uav_scene = uav_scene
@@ -38,6 +40,13 @@ class UAVPositioningEnv(gym.Env):
         self.scenarios = scenarios
         self.mobility_manager = None
         self.scenario_id = None
+        self.user_demands_mbps: np.ndarray | None = None
+        self.demand_minimum_mbps = float(demand_minimum_mbps)
+        self.demand_maximum_mbps = float(demand_maximum_mbps)
+        if not (np.isfinite(self.demand_minimum_mbps)
+                and np.isfinite(self.demand_maximum_mbps)
+                and 0 < self.demand_minimum_mbps < self.demand_maximum_mbps):
+            raise ValueError("Demand bounds must be finite, positive, and increasing.")
         self.time_step_s = float(time_step_s)
 
         if(not np.isfinite(time_step_s) or self.time_step_s <= 0):
@@ -54,8 +63,8 @@ class UAVPositioningEnv(gym.Env):
 
         self.current_step = 0
 
-        # Observation: [uav_x, uav_y, uav_z, user1_x, user1_y, ..., time]
-        observation_size = 4 + 2 * self.num_users
+        # Observation: UAV xyz, user xy pairs, user demands, time.
+        observation_size = 4 + 3 * self.num_users  # 22 for six users
 
         self.scene_bounds = self.uav_scene.get_scene_bounds()
         # Define what the agent can observe
@@ -103,8 +112,18 @@ class UAVPositioningEnv(gym.Env):
                 self._normalize_value(user_position[1], bounds["y_min"], bounds["y_max"])
             )
 
-        time_normalized = (2.0 * self.current_step / self.max_steps - 1.0
-)
+        time_normalized = (2.0 * self.current_step / self.max_steps - 1.0)
+
+        demand_normalized = np.array(
+        [
+            self._normalize_value(
+                demand,
+                self.demand_minimum_mbps,
+                self.demand_maximum_mbps,
+            )
+            for demand in self.user_demands_mbps
+        ],
+        dtype=np.float32,)
 
         observation = np.concatenate(
             [
@@ -113,6 +132,7 @@ class UAVPositioningEnv(gym.Env):
                     user_normalized,
                     dtype=np.float32,
                 ),
+                demand_normalized,
                 np.asarray([time_normalized], dtype=np.float32,),
             ]
         ).astype(np.float32)
@@ -132,13 +152,24 @@ class UAVPositioningEnv(gym.Env):
             "step": self.current_step,
             "reward": reward,
             "movement_valid": movement_valid,
-            "scenario_id": self.scenario_id
+            "scenario_id": self.scenario_id,
+            "demands_mbps": self.user_demands_mbps.copy(),
         }
 
         if metrics is not None:
-            info["rates_mbps"] = [
-                metric.rate_bps / 1e6 for metric in metrics
-            ]
+            capacity_mbps = np.asarray(
+                [metric.rate_bps / 1e6 for metric in metrics], dtype=np.float32
+            )
+            service_mbps = capacity_mbps / self.num_users
+            satisfaction = np.minimum(service_mbps / self.user_demands_mbps, 1.0)
+            fulfilled = service_mbps >= self.user_demands_mbps
+            info["rates_mbps"] = capacity_mbps.tolist()
+            info["service_mbps"] = service_mbps.tolist()
+            info["satisfaction"] = satisfaction.tolist()
+            info["fulfilled"] = fulfilled.tolist()
+            info["unmet_mbps"] = np.maximum(
+                self.user_demands_mbps - service_mbps, 0.0
+            ).tolist()
 
             info["snr_db"] = [
                 metric.snr_db for metric in metrics
@@ -158,6 +189,7 @@ class UAVPositioningEnv(gym.Env):
             scenario_id
         )
         self.scenario_id = scenario_id
+        self.user_demands_mbps = self.scenarios.demands[scenario_id].copy()
         self.current_step = 0
 
         self.uav_scene.set_user_positions(
@@ -173,15 +205,18 @@ class UAVPositioningEnv(gym.Env):
         new_position = (current_position + self.movement_step * direction)
         return self.uav_scene.move_uav(new_position)
 
-    # this is just the mean rate across all users, converted to Mbps from bps.
+    # Equal-airtime mean demand satisfaction across users.
     def _calculate_reward(self, metrics) -> float:
-        rates_mbps = np.asarray(
+        capacity_mbps = np.asarray(
             [metric.rate_bps / 1e6 for metric in metrics],
             dtype=np.float32,
         )
-
-        mean_rate_mbps = float(np.mean(rates_mbps))
-        return mean_rate_mbps / 100.0 - 1.65
+        service_mbps = capacity_mbps / self.num_users
+        satisfaction = np.minimum(
+            service_mbps / self.user_demands_mbps,
+            1.0,
+        )
+        return float(np.mean(satisfaction))
 
     def step(self, action: int):
         if self.mobility_manager is None:

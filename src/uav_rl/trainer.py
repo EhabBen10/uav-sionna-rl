@@ -50,6 +50,11 @@ class DQNTrainer:
 
         for episode in range(self.num_episodes):
             episode_rates_mbps = []
+            episode_satisfaction = []
+            episode_minimum_satisfaction = []
+            episode_fulfillment = []
+            episode_all_fulfilled = []
+            episode_unmet_mbps = []
 
             if episode == 0:
                 state, _ = self.env.reset(seed=self.seed)
@@ -78,6 +83,11 @@ class DQNTrainer:
                 mean_rate_mbps = float(np.mean(info["rates_mbps"]))
 
                 episode_rates_mbps.append(mean_rate_mbps)
+                episode_satisfaction.append(float(np.mean(info["satisfaction"])))
+                episode_minimum_satisfaction.append(float(np.min(info["satisfaction"])))
+                episode_fulfillment.append(float(np.mean(info["fulfilled"])))
+                episode_all_fulfilled.append(float(np.all(info["fulfilled"])))
+                episode_unmet_mbps.append(float(np.sum(info["unmet_mbps"])))
 
                 source = "random" if is_exploratory else "policy"
 
@@ -90,6 +100,7 @@ class DQNTrainer:
                         f"uav={info['uav_position']}, "
                         f"reward={reward:.3f}, "
                         f"rate={mean_rate_mbps:.2f} Mbps, "
+                        f"satisfaction={episode_satisfaction[-1]:.3f}, "
                         f"epsilon={self.agent.epsilon:.3f}"
                     )
                 
@@ -134,6 +145,11 @@ class DQNTrainer:
                     "episode": episode + 1,
                     "total_reward": float(episode_reward),
                     "average_rate_mbps": average_rate_mbps,
+                    "mean_satisfaction": float(np.mean(episode_satisfaction)),
+                    "mean_timestep_minimum": float(np.mean(episode_minimum_satisfaction)),
+                    "fulfillment_fraction": float(np.mean(episode_fulfillment)),
+                    "all_users_fulfilled_fraction": float(np.mean(episode_all_fulfilled)),
+                    "unmet_mbit": float(np.sum(episode_unmet_mbps) * self.env.time_step_s),
                     "mean_loss": mean_loss,
                     "epsilon": float(self.agent.epsilon),
                     "episode_length": episode_length,
@@ -143,6 +159,7 @@ class DQNTrainer:
             print(
                 f"Episode {episode + 1}/{self.num_episodes} | "
                 f"reward={episode_reward:.2f} | "
+                f"satisfaction={np.mean(episode_satisfaction):.3f} | "
                 f"loss={mean_loss:.4f} | "
                 f"epsilon={self.agent.epsilon:.3f}"
             )
@@ -157,6 +174,11 @@ class DQNTrainer:
         step = 0
 
         rates_mbps = []
+        satisfaction = []
+        minimum_satisfaction = []
+        fulfillment = []
+        all_fulfilled = []
+        unmet_mbps = []
         total_reward = 0.0
 
         best_rate_mbps = float("-inf")
@@ -189,6 +211,11 @@ class DQNTrainer:
 
             mean_rate_mbps = float(np.mean(info["rates_mbps"]))
             rates_mbps.append(mean_rate_mbps)
+            satisfaction.append(float(np.mean(info["satisfaction"])))
+            minimum_satisfaction.append(float(np.min(info["satisfaction"])))
+            fulfillment.append(float(np.mean(info["fulfilled"])))
+            all_fulfilled.append(float(np.all(info["fulfilled"])))
+            unmet_mbps.append(float(np.sum(info["unmet_mbps"])))
             total_reward += reward
 
             if mean_rate_mbps > best_rate_mbps:
@@ -204,6 +231,11 @@ class DQNTrainer:
                     "uav_z": float(info["uav_position"][2]),
                     "reward": float(reward),
                     "rate_mbps": mean_rate_mbps,
+                    "mean_satisfaction": satisfaction[-1],
+                    "minimum_satisfaction": minimum_satisfaction[-1],
+                    "fulfillment_fraction": fulfillment[-1],
+                    "all_users_fulfilled": bool(all_fulfilled[-1]),
+                    "unmet_mbit": unmet_mbps[-1] * env.time_step_s,
                     "movement_valid": bool(
                         info["movement_valid"]
                     ),
@@ -216,6 +248,7 @@ class DQNTrainer:
                 f"uav={info['uav_position']}, "
                 f"reward={reward:.3f}, "
                 f"rate={mean_rate_mbps:.2f} Mbps, "
+                f"satisfaction={satisfaction[-1]:.3f}, "
                 f"movement_valid={info['movement_valid']}"
                 f"q_values={np.round(q_values, 2)}, "
             )
@@ -228,6 +261,7 @@ class DQNTrainer:
         print("Evaluation summary")
         print(f"Total scaled reward: {total_reward:.3f}")
         print(f"Average rate: {average_rate_mbps:.2f} Mbps")
+        print(f"Mean satisfaction: {np.mean(satisfaction):.3f}")
         print(f"Maximum rate: {best_rate_mbps:.2f} Mbps")
         print(f"Final rate: {final_rate_mbps:.2f} Mbps")
         print(f"Best UAV position: {best_uav_position}")
@@ -237,6 +271,11 @@ class DQNTrainer:
             "summary": {
                 "total_reward": float(total_reward),
                 "average_rate_mbps": average_rate_mbps,
+                "mean_satisfaction": float(np.mean(satisfaction)),
+                "mean_timestep_minimum": float(np.mean(minimum_satisfaction)),
+                "fulfillment_fraction": float(np.mean(fulfillment)),
+                "all_users_fulfilled_fraction": float(np.mean(all_fulfilled)),
+                "unmet_mbit": float(np.sum(unmet_mbps) * env.time_step_s),
                 "maximum_rate_mbps": float(
                     best_rate_mbps
                 ),

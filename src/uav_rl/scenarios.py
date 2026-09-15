@@ -11,11 +11,13 @@ from uav_rl.mobility import (
 class ScenarioDataset:
     """Load episode setup from one scenario CSV"""
 
-    def __init__(self, csv_path: str | Path, network: MobilityNetwork, expected_users: int = 6) -> None:
+    def __init__(self, csv_path: str | Path, network: MobilityNetwork, expected_users: int = 6,
+                     demands_path: str | Path | None = None,) -> None:
 
         self.network = network
         self.number_of_users = expected_users
         self.scenarios: dict[str,list[dict]] = {}
+        self.demands: dict[str, np.ndarray] = {}
 
         required_columns = {
             "scenario_id",
@@ -80,6 +82,42 @@ class ScenarioDataset:
                     )
 
             self.scenario_ids = tuple(sorted(self.scenarios))
+            if demands_path is not None:
+                demand_rows: dict[str, dict[int, float]] = {}
+
+                with Path(demands_path).open(encoding="utf-8", newline="") as file:
+                    reader = csv.DictReader(file)
+                    required = {"scenario_id", "user_id", "demand_mbps"}
+                    missing = required - set(reader.fieldnames or [])
+                    if missing:
+                        raise ValueError(f"Missing demand columns: {sorted(missing)}")
+
+                    for row in reader:
+                        scenario_id = row["scenario_id"]
+                        user_id = int(row["user_id"])
+                        demand = float(row["demand_mbps"])
+
+                        if scenario_id not in self.scenarios:
+                            raise ValueError(f"Unknown demand scenario: {scenario_id}")
+                        if user_id < 0 or user_id >= expected_users:
+                            raise ValueError(f"Invalid user ID {user_id} in {scenario_id}")
+                        if not np.isfinite(demand) or demand <= 0:
+                            raise ValueError(f"Invalid demand for {scenario_id}, user {user_id}")
+
+                        users = demand_rows.setdefault(scenario_id, {})
+                        if user_id in users:
+                            raise ValueError(f"Duplicate demand for {scenario_id}, user {user_id}")
+                        users[user_id] = demand
+
+                for scenario_id in self.scenario_ids:
+                    users = demand_rows.get(scenario_id, {})
+                    if set(users) != set(range(expected_users)):
+                        raise ValueError(f"{scenario_id} needs one demand for each user ID")
+
+                    self.demands[scenario_id] = np.array(
+                        [users[user_id] for user_id in range(expected_users)],
+                        dtype=np.float32,
+                    )
                 
 
     def sample_id(self, rng: np.random.Generator) -> str:

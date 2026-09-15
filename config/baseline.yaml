@@ -13,14 +13,13 @@ uav:
 
 mobility:
   routes_path: scenes/aarhustrojborg/mobility_routes.csv
-  scenarios_directory: scenes/aarhustrojborg/mobility_scenarios
+  scenarios_directory: scenes/aarhustrojborg/mobility_scenarios/300steps
   number_of_users: 6
   time_step_s: 1.0
 
 demand:
   minimum_mbps: 22.62
   maximum_mbps: 42.57
-  generation_seed: 41
   allocation: equal_airtime
   queueing: false
 
@@ -39,11 +38,11 @@ ray_tracing:
   refraction: true
 
 environment:
-  maximum_steps: 80
+  maximum_steps: 300
 
 experiment:
   output_root: outputs
-  run_name: six_users_mixed_groups_seed41
+  run_name: demand_300steps_seed41
 
 training:
   episodes: 300
