@@ -114,6 +114,8 @@ def make_environment(config, dataset) -> UAVPositioningEnv:
         movement_step=uav_config["movement_step_m"],
         max_steps=config["environment"]["maximum_steps"],
         time_step_s=config["mobility"]["time_step_s"],
+        demand_minimum_mbps=config["demand"]["minimum_mbps"],
+        demand_maximum_mbps=config["demand"]["maximum_mbps"],
     )
 
 def metrics_from_service(scenario_id: str,controller: str, step: int, user_id: int, service_mbps: float, demand_mbps: float, action: int,) -> dict:
@@ -193,6 +195,7 @@ def main() -> None:
     )
     dataset = ScenarioDataset(
         csv_path=scenario_dir / "train.csv",
+        demands_path=scenario_dir / "train_demands.csv",
         network=network,
         expected_users=mobility["number_of_users"],
     )
@@ -200,19 +203,14 @@ def main() -> None:
     if args.scenario not in dataset.scenarios:
         parser.error(f"Unknown training scenario: {args.scenario}")
 
-    demands = load_demands(
-        scenario_dir / "train_demands.csv",
-        args.scenario,
-        dataset.number_of_users,
-    )
-
+    demands = dataset.demands[args.scenario].copy()
     # Read stationary service for this exact training scenario.
     stationary = []
 
     with (
         PROJECT_ROOT
         / "outputs"
-        / "demand_calibration"
+        / "demand_calibration_stratified20_each_scenario_300steps"
         / "user_service.csv"
     ).open(newline="", encoding="utf-8") as file:
         for row in csv.DictReader(file):
@@ -263,10 +261,7 @@ def main() -> None:
         if not info["movement_valid"]:
             raise RuntimeError("Greedy chose an invalid action")
 
-        for user_id, capacity_mbps in enumerate(
-            info["rates_mbps"]
-        ):
-            service_mbps = capacity_mbps / env.num_users
+        for user_id, service_mbps in enumerate(info["service_mbps"]):
 
             greedy.append(
                 metrics_from_service(
@@ -298,7 +293,7 @@ def main() -> None:
     output_dir = (
         PROJECT_ROOT
         / "outputs"
-        / "movement_pilot"
+        / "movement_pilot_300steps"
         / args.scenario
     )
     output_dir.mkdir(parents=True, exist_ok=True)

@@ -18,8 +18,8 @@ mobility:
   time_step_s: 1.0
 
 demand:
-  minimum_mbps: 22.62
-  maximum_mbps: 42.57
+  minimum_mbps: 23.0
+  maximum_mbps: 40.0
   allocation: equal_airtime
   queueing: false
 

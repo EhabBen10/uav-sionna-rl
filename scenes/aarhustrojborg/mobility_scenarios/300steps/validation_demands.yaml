@@ -1,7 +1,7 @@
 source: scenes/aarhustrojborg/mobility_scenarios/300steps/validation.csv
 distribution: independent_uniform_per_individual
-minimum_mbps: 22.62
-maximum_mbps: 42.57
+minimum_mbps: 23.0
+maximum_mbps: 40.0
 seed: 41
 split_order:
 - train

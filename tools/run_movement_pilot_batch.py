@@ -10,42 +10,59 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TRAIN_CSV = (
+CALIBRATION_SCENARIOS_CSV = (
     ROOT
-    / "scenes"
-    / "aarhustrojborg"
-    / "mobility_scenarios"
-    / "train.csv"
+    / "outputs"
+    / "demand_calibration_stratified20_each_scenario_300steps"
+    / "initialization.csv"
 )
-OUTPUT_DIR = ROOT / "outputs" / "movement_pilot"
+OUTPUT_DIR = ROOT / "outputs" / "movement_pilot_300steps"
 SELECTION_CSV = OUTPUT_DIR / "selected_scenarios.csv"
 
 SCENARIOS_PER_CONFIGURATION = 5
 SELECTION_SEED = 41
 
-def choose_scenarios():
-    group_sizes = defaultdict(list)
-
-    # Serveral CSV rows can share one scenario_id
-    # each row describes one mover's route.
-    with TRAIN_CSV.open(newline="", encoding="utf-8") as file:
-        for row in csv.DictReader(file):
-            group_sizes[row["scenario_id"]].append(
-                int(row["number_of_users"])
-            )
+def calibrated_scenarios():
+    """Return the completed 300-step calibration IDs by configuration."""
     by_configuration = defaultdict(list)
 
-    for scenario_id, sizes in group_sizes.items():
-        configuration = '+'.join(str(size) for size in sorted(sizes))
-        by_configuration[configuration].append(scenario_id)
+    with CALIBRATION_SCENARIOS_CSV.open(
+        newline="", encoding="utf-8"
+    ) as file:
+        for row in csv.DictReader(file):
+            by_configuration[row["configuration"]].append(
+                row["scenario_id"]
+            )
 
+    if len(by_configuration) != 7:
+        raise RuntimeError(
+            f"Expected 7 calibrated configurations, "
+            f"found {len(by_configuration)}."
+        )
+
+    for configuration, scenario_ids in by_configuration.items():
+        if len(scenario_ids) < SCENARIOS_PER_CONFIGURATION:
+            raise RuntimeError(
+                f"{configuration} has only {len(scenario_ids)} "
+                "completed calibration scenarios."
+            )
+
+    return by_configuration
+
+
+def choose_scenarios(by_configuration):
+    """Select five calibrated scenarios per configuration."""
     rng = np.random.default_rng(SELECTION_SEED)
     selected = []
 
     for configuration in sorted(by_configuration):
         candidates = sorted(by_configuration[configuration])
 
-        chosen = rng.choice(candidates,size=SCENARIOS_PER_CONFIGURATION, replace=False)
+        chosen = rng.choice(
+            candidates,
+            size=SCENARIOS_PER_CONFIGURATION,
+            replace=False,
+        )
 
         for scenario_id in sorted(chosen):
             selected.append({
@@ -54,8 +71,46 @@ def choose_scenarios():
             })
     return selected
 
+
+def validate_selection(selected, by_configuration):
+    """Ensure a saved selection is balanced and fully calibrated."""
+    expected_total = 7 * SCENARIOS_PER_CONFIGURATION
+    if len(selected) != expected_total:
+        raise RuntimeError(
+            f"Expected {expected_total} selected scenarios, "
+            f"found {len(selected)}."
+        )
+
+    calibrated = {
+        configuration: set(scenario_ids)
+        for configuration, scenario_ids in by_configuration.items()
+    }
+    counts = defaultdict(int)
+    seen = set()
+
+    for row in selected:
+        configuration = row["configuration"]
+        scenario_id = row["scenario_id"]
+        if scenario_id in seen:
+            raise RuntimeError(f"Duplicate selected scenario: {scenario_id}")
+        if scenario_id not in calibrated.get(configuration, set()):
+            raise RuntimeError(
+                f"{scenario_id} is not a completed calibrated scenario "
+                f"for configuration {configuration}."
+            )
+        seen.add(scenario_id)
+        counts[configuration] += 1
+
+    for configuration in calibrated:
+        if counts[configuration] != SCENARIOS_PER_CONFIGURATION:
+            raise RuntimeError(
+                f"{configuration} has {counts[configuration]} selected "
+                f"scenarios; expected {SCENARIOS_PER_CONFIGURATION}."
+            )
+
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    by_configuration = calibrated_scenarios()
 
     if SELECTION_CSV.exists():
         # Reuse the original selection when resuming.
@@ -64,7 +119,7 @@ def main():
         ) as file:
             selected = list(csv.DictReader(file))
     else:
-        selected = choose_scenarios()
+        selected = choose_scenarios(by_configuration)
 
         with SELECTION_CSV.open(
             "w", newline="", encoding="utf-8"
@@ -76,10 +131,7 @@ def main():
             writer.writeheader()
             writer.writerows(selected)
 
-    if len(selected) != 7 * SCENARIOS_PER_CONFIGURATION:
-        raise RuntimeError(
-            f"Expected 35 selected scenarios, found {len(selected)}"
-        )
+    validate_selection(selected, by_configuration)
 
     print(f"Running {len(selected)} selected training scenarios")
 
