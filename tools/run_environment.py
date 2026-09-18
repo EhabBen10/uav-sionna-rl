@@ -2,14 +2,11 @@ from pathlib import Path
 import sys
 import numpy as np
 import torch
-import yaml
 import random
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SOURCE_ROOT))
-
-CONFIG_PATH = PROJECT_ROOT / "config" / "baseline.yaml"
 
 from uav_rl.agent import DQNAgent
 from uav_rl.channel import SionnaChannel
@@ -19,53 +16,40 @@ from uav_rl.trainer import DQNTrainer
 from uav_rl.experiment import ExperimentManager
 from uav_rl.mobility import MobilityNetwork
 from uav_rl.scenarios import ScenarioDataset
+from uav_rl.configuration import ProjectConfig
 
 
 
 def main() -> None:
-    with CONFIG_PATH.open("r", encoding="utf-8") as file:
-        config = yaml.safe_load(file)
-
-    seed = int(config["training"]["seed"])
+    settings = ProjectConfig()
+    config = settings.raw
+    seed = settings.seed
 
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
 
-    scene_config = config["scene"]
-    uav_config = config["uav"]
-    mobility_config = config["mobility"]
-    demand_config = config["demand"]
-    communication_config = config["communication"]
-    ray_tracing_config = config["ray_tracing"]
-    environment_config = config["environment"]
-    training_config = config["training"]
-    experiment_config = config["experiment"]
+    scene_config = settings.scene
+    uav_config = settings.uav
+    communication_config = settings.communication
+    ray_tracing_config = settings.ray_tracing
+    training_config = settings.training
 
-    scene_path = PROJECT_ROOT / scene_config["path"]
-    building_bounds_path = (
-        PROJECT_ROOT / scene_config["building_bounds_path"]
-    )
-
-    output_root = (
-        PROJECT_ROOT
-        / experiment_config["output_root"]
+    scene_path = settings.path(scene_config["path"])
+    building_bounds_path = settings.path(
+        scene_config["building_bounds_path"]
     )
 
     network = MobilityNetwork.from_csv(
-        PROJECT_ROOT / mobility_config["routes_path"]
-    )
-
-    scenarios_directory = (
-        PROJECT_ROOT / mobility_config["scenarios_directory"]
+        settings.mobility_routes_path
     )
 
     datasets = {
         split: ScenarioDataset(
-            csv_path=scenarios_directory / f"{split}.csv",
+            csv_path=settings.scenario_csv(split),
             network=network,
-            expected_users=mobility_config["number_of_users"],
-            demands_path=scenarios_directory / f"{split}_demands.csv",
+            expected_users=settings.number_of_users,
+            demands_path=settings.demands_csv(split),
         )
         for split in ("train", "validation", "test")
     }
@@ -73,9 +57,6 @@ def main() -> None:
     initial_manager = datasets["train"].create_manager(
         datasets["train"].scenario_ids[0]
     )
-
-    run_name = experiment_config["run_name"]
-
 
     # 1. Scene
     uav_scene = UAVScene(
@@ -118,10 +99,10 @@ def main() -> None:
         channel=channel,
         scenarios=datasets["validation"],
         movement_step=uav_config["movement_step_m"],
-        max_steps=environment_config["maximum_steps"],
-        time_step_s=mobility_config["time_step_s"],
-        demand_minimum_mbps=demand_config["minimum_mbps"],
-        demand_maximum_mbps=demand_config["maximum_mbps"],
+        max_steps=settings.maximum_steps,
+        time_step_s=settings.time_step_s,
+        demand_minimum_mbps=settings.demand_minimum_mbps,
+        demand_maximum_mbps=settings.demand_maximum_mbps,
     )
 
     # Training environment
@@ -130,10 +111,10 @@ def main() -> None:
         channel=channel,
         scenarios=datasets["train"],
         movement_step=uav_config["movement_step_m"],
-        max_steps=environment_config["maximum_steps"],
-        time_step_s=mobility_config["time_step_s"],
-        demand_minimum_mbps=demand_config["minimum_mbps"],
-        demand_maximum_mbps=demand_config["maximum_mbps"],
+        max_steps=settings.maximum_steps,
+        time_step_s=settings.time_step_s,
+        demand_minimum_mbps=settings.demand_minimum_mbps,
+        demand_maximum_mbps=settings.demand_maximum_mbps,
     )
 
     agent = DQNAgent(
@@ -153,12 +134,12 @@ def main() -> None:
         env=env,
         agent=agent,
         num_episodes=training_config["episodes"],
-        seed=training_config["seed"],
+        seed=settings.seed,
     )
 
     experiment = ExperimentManager(
-        output_root=output_root,
-        run_name=run_name,
+        output_root=settings.dqn_directory.parent,
+        run_name=settings.experiment_id,
     )
     experiment.create_run_directory()
     experiment.save_config(config)

@@ -11,48 +11,7 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SOURCE_ROOT))
 
 from uav_rl.mobility import MobilityNetwork
-
-MOBILITY_ROUTES_PATH = (
-    PROJECT_ROOT
-    / "scenes"
-    / "aarhustrojborg"
-    / "mobility_routes.csv"
-)
-
-OUTPUT_DIRECTORY = (
-    PROJECT_ROOT
-    / "scenes"
-    / "aarhustrojborg"
-    / "mobility_scenarios"
-    / "300steps"
-)
-
-RANDOM_SEED = 41
-
-SCENARIOS_PER_SPLIT = {
-    "train": 500,
-    "validation": 50,
-    "test": 50,
-}
-
-GROUP_CONFIGURATIONS = [
-    (1, 1, 1, 1, 1, 1),  # Six independent users
-    (1, 1, 1, 3),        # Three individuals + one group of three
-    (1, 1, 2, 2),        # Two individuals + two pairs
-    (1, 1, 4),           # Two individuals + one group of four
-    (2, 2, 2),           # Three pairs
-    (3, 3),              # Two groups of three
-    (6,),                # One group of six
-]
-
-MIN_SPEED_MPS = 1.0
-MAX_SPEED_MPS = 1.6
-
-MIN_PATH_LENGTH_M = 480.0
-MAX_PATH_LENGTH_M = 540.0
-
-GROUP_MEMBER_SPACING_M = 1.0
-MAX_SAMPLING_ATTEMPTS = 10_000
+from uav_rl.configuration import ProjectConfig
 
 FIELD_NAMES = [
     "scenario_id",
@@ -90,10 +49,13 @@ def sample_path(
     rng: np.random.Generator,
     used_pairs: set[tuple[int, int]],
     unavailable_endpoints: set[int],
+    minimum_path_length_m: float,
+    maximum_path_length_m: float,
+    maximum_sampling_attempts: int,
 ) -> tuple[int, int, list[int], float]:
     """Select one valid and previously unused movement path."""
 
-    for _ in range(MAX_SAMPLING_ATTEMPTS):
+    for _ in range(maximum_sampling_attempts):
         available_nodes = np.asarray(
             [
                 node
@@ -136,10 +98,10 @@ def sample_path(
             path_nodes=path_nodes,
         )
 
-        if path_length_m < MIN_PATH_LENGTH_M:
+        if path_length_m < minimum_path_length_m:
             continue
 
-        if path_length_m > MAX_PATH_LENGTH_M:
+        if path_length_m > maximum_path_length_m:
             continue
 
         used_pairs.add(pair_key)
@@ -153,7 +115,7 @@ def sample_path(
 
     raise RuntimeError(
         "Could not find a valid path after "
-        f"{MAX_SAMPLING_ATTEMPTS} attempts. "
+        f"{maximum_sampling_attempts} attempts. "
         "Try changing the path-length limits."
     )
 def generate_split(
@@ -163,6 +125,13 @@ def generate_split(
     candidate_nodes: np.ndarray,
     rng: np.random.Generator,
     used_pairs: set[tuple[int, int]],
+    group_configurations: list[tuple[int, ...]],
+    minimum_speed_mps: float,
+    maximum_speed_mps: float,
+    minimum_path_length_m: float,
+    maximum_path_length_m: float,
+    group_member_spacing_m: float,
+    maximum_sampling_attempts: int,
 ) -> list[dict]:
     """Generate all rows belonging to one dataset split."""
     rows = []
@@ -178,9 +147,9 @@ def generate_split(
 
         # Randomly choose one configuration for this scenario.
         configuration_index = int(
-            rng.integers(len(GROUP_CONFIGURATIONS))
+            rng.integers(len(group_configurations))
         )
-        group_sizes = GROUP_CONFIGURATIONS[configuration_index]
+        group_sizes = group_configurations[configuration_index]
 
         for mover_id, number_of_users in enumerate(group_sizes):
             (
@@ -194,6 +163,9 @@ def generate_split(
                 rng=rng,
                 used_pairs=used_pairs,
                 unavailable_endpoints=unavailable_endpoints,
+                minimum_path_length_m=minimum_path_length_m,
+                maximum_path_length_m=maximum_path_length_m,
+                maximum_sampling_attempts=maximum_sampling_attempts,
             )
 
             unavailable_endpoints.add(start_node)
@@ -201,8 +173,8 @@ def generate_split(
 
             speed_mps = float(
                 rng.uniform(
-                    MIN_SPEED_MPS,
-                    MAX_SPEED_MPS,
+                    minimum_speed_mps,
+                    maximum_speed_mps,
                 )
             )
 
@@ -210,7 +182,7 @@ def generate_split(
                 member_spacing_m = 0.0
             else:
                 member_spacing_m = (
-                    GROUP_MEMBER_SPACING_M
+                    group_member_spacing_m
                 )
 
             formation_length_m = (
@@ -251,11 +223,10 @@ def generate_split(
 def save_split(
     split_name: str,
     rows: list[dict],
+    output_directory: Path,
 ) -> Path:
     """Write one scenario split to a CSV file."""
-    output_path = (
-        OUTPUT_DIRECTORY / f"{split_name}.csv"
-    )
+    output_path = output_directory / f"{split_name}.csv"
 
     with output_path.open(
         "w",
@@ -274,11 +245,32 @@ def save_split(
 
 
 def main() -> None:
-    rng = np.random.default_rng(RANDOM_SEED)
+    settings = ProjectConfig()
+    generation = settings.mobility_generation
+
+    scenarios_per_split = {
+        split: int(count)
+        for split, count in generation["scenarios_per_split"].items()
+    }
+    group_configurations = [
+        tuple(int(size) for size in configuration)
+        for configuration in generation["group_configurations"]
+    ]
+    minimum_speed_mps = float(generation["minimum_speed_mps"])
+    maximum_speed_mps = float(generation["maximum_speed_mps"])
+    minimum_path_length_m = float(generation["minimum_path_length_m"])
+    maximum_path_length_m = float(generation["maximum_path_length_m"])
+    group_member_spacing_m = float(generation["group_member_spacing_m"])
+    maximum_sampling_attempts = int(
+        generation["maximum_sampling_attempts"]
+    )
+
+    rng = np.random.default_rng(settings.seed)
 
     network = MobilityNetwork.from_csv(
-        MOBILITY_ROUTES_PATH
+        settings.mobility_routes_path
     )
+    output_directory = settings.scenarios_directory
 
     connected_components = list(
         nx.connected_components(network.graph)
@@ -294,10 +286,21 @@ def main() -> None:
         dtype=int,
     )
 
-    OUTPUT_DIRECTORY.mkdir(
+    output_directory.mkdir(
         parents=True,
         exist_ok=True,
     )
+
+    existing = [
+        output_directory / f"{split_name}.csv"
+        for split_name in scenarios_per_split
+        if (output_directory / f"{split_name}.csv").exists()
+    ]
+    if existing:
+        raise FileExistsError(
+            "Refusing to overwrite existing scenario files: "
+            + ", ".join(str(path) for path in existing)
+        )
 
     # This set is shared across all splits. Therefore, the same
     # start-destination pair cannot appear in both training and test.
@@ -316,12 +319,12 @@ def main() -> None:
     )
     print(
         "Users per scenario: "
-        f"{sum(GROUP_CONFIGURATIONS[0])}"
+        f"{sum(group_configurations[0])}"
     )
     print()
 
     for split_name, number_of_scenarios in (
-        SCENARIOS_PER_SPLIT.items()
+        scenarios_per_split.items()
     ):
         rows = generate_split(
             network=network,
@@ -330,11 +333,19 @@ def main() -> None:
             candidate_nodes=candidate_nodes,
             rng=rng,
             used_pairs=used_pairs,
+            group_configurations=group_configurations,
+            minimum_speed_mps=minimum_speed_mps,
+            maximum_speed_mps=maximum_speed_mps,
+            minimum_path_length_m=minimum_path_length_m,
+            maximum_path_length_m=maximum_path_length_m,
+            group_member_spacing_m=group_member_spacing_m,
+            maximum_sampling_attempts=maximum_sampling_attempts,
         )
 
         output_path = save_split(
             split_name=split_name,
             rows=rows,
+            output_directory=output_directory,
         )
 
         print(

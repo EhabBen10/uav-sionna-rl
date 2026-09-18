@@ -1,6 +1,5 @@
 from pathlib import Path
 import sys
-import yaml
 import pytest
 import numpy as np
 
@@ -12,57 +11,41 @@ sys.path.insert(0, str(SOURCE_ROOT))
 from uav_rl.scene import UAVScene
 from uav_rl.mobility import MobilityNetwork
 from uav_rl.scenarios import ScenarioDataset
+from uav_rl.configuration import ProjectConfig
 
-SCENE_PATH = (
-    PROJECT_ROOT
-    / "scenes"
-    / "aarhustrojborg"
-    / "aarhustrøjborg_sionna_ready.xml"
-)
-
-
-CONFIG_PATH = PROJECT_ROOT / "config" / "baseline.yaml"
-
-with CONFIG_PATH.open("r", encoding="utf-8") as file:
-    config = yaml.safe_load(file)
+settings = ProjectConfig()
 
 network = MobilityNetwork.from_csv(
-    PROJECT_ROOT / config["mobility"]["routes_path"]
+    settings.mobility_routes_path
 )
 
 training_scenarios = ScenarioDataset(
-    csv_path=(
-        PROJECT_ROOT
-        / config["mobility"]["scenarios_directory"]
-        / "train.csv"
-    ),
+    csv_path=settings.scenario_csv("train"),
     network=network,
-    expected_users=config["mobility"]["number_of_users"],
+    expected_users=settings.number_of_users,
 )
 
 initial_manager = training_scenarios.create_manager(
     training_scenarios.scenario_ids[0]
 )
+scene_config = settings.scene
+uav_config = settings.uav
+
 
 @pytest.fixture(scope="module")
 def uav_scene():
     scene_manager = UAVScene(
-        scene_path=PROJECT_ROOT / config["scene"]["path"],
-        frequency_hz=config["scene"]["frequency_hz"],
-        initial_altitude_m=config["uav"]["initial_altitude_m"],
+        scene_path=settings.path(scene_config["path"]),
+        frequency_hz=scene_config["frequency_hz"],
+        initial_altitude_m=uav_config["initial_altitude_m"],
         user_positions=initial_manager.positions.tolist(),
-        building_bounds_path=(
-            PROJECT_ROOT
-            / config["scene"]["building_bounds_path"]
+        building_bounds_path=settings.path(
+            scene_config["building_bounds_path"]
         ),
-        minimum_altitude_m=config["uav"]["minimum_altitude_m"],
-        maximum_altitude_m=config["uav"]["maximum_altitude_m"],
-        horizontal_clearance_m=(
-            config["uav"]["horizontal_clearance_m"]
-        ),
-        vertical_clearance_m=(
-            config["uav"]["vertical_clearance_m"]
-        ),
+        minimum_altitude_m=uav_config["minimum_altitude_m"],
+        maximum_altitude_m=uav_config["maximum_altitude_m"],
+        horizontal_clearance_m=uav_config["horizontal_clearance_m"],
+        vertical_clearance_m=uav_config["vertical_clearance_m"],
     )
 
     scene_manager.load()
@@ -96,7 +79,7 @@ def test_initial_position_is_valid(uav_scene):
     position = uav_scene.get_uav_position()
     assert uav_scene.is_valid_uav_position(position)
     assert position[2] == pytest.approx(
-        config["uav"]["initial_altitude_m"]
+        uav_config["initial_altitude_m"]
     )
 
 def test_initial_centroid_is_correct(uav_scene):

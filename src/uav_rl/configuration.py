@@ -1,0 +1,119 @@
+from pathlib import Path
+
+import yaml
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "baseline.yaml"
+
+
+class ProjectConfig:
+    def __init__(
+        self,
+        config_path: str | Path = DEFAULT_CONFIG_PATH,
+    ) -> None:
+        self.config_path = Path(config_path)
+        self.raw = yaml.safe_load(
+            self.config_path.read_text(encoding="utf-8")
+        )
+
+        self.scene = self.raw["scene"]
+        self.uav = self.raw["uav"]
+        self.mobility = self.raw["mobility"]
+        self.demand = self.raw["demand"]
+        self.communication = self.raw["communication"]
+        self.ray_tracing = self.raw["ray_tracing"]
+        self.training = self.raw["training"]
+        self.calibration = self.raw["calibration"]
+        self.movement_pilot = self.raw["movement_pilot"]
+        self.experiment = self.raw["experiment"]
+        self.experiment_id = self.raw["experiment"]["id"]
+
+        self.seed = int(self.experiment["seed"])
+        self.duration_s = float(
+            self.raw["simulation"]["duration_s"]
+        )
+        self.time_step_s = float(
+            self.raw["simulation"]["time_step_s"]
+        )
+
+        self.maximum_steps = self._calculate_steps()
+
+        self.number_of_users = int(
+            self.mobility["number_of_users"]
+        )
+        self.demand_minimum_mbps = float(
+            self.demand["minimum_mbps"]
+        )
+        self.demand_maximum_mbps = float(
+            self.demand["maximum_mbps"]
+        )
+        self.mobility_generation = self.raw["mobility_generation"]
+        self._validate()
+
+    def _calculate_steps(self) -> int:
+        if self.duration_s <= 0 or self.time_step_s <= 0:
+            raise ValueError("Duration and time step must be positive.")
+
+        exact_steps = self.duration_s / self.time_step_s
+
+        if not exact_steps.is_integer():
+            raise ValueError("duration_s must be divisible by time_step_s.")
+
+        return int(exact_steps)
+
+    def _validate(self) -> None:
+        if self.number_of_users < 1:
+            raise ValueError("number_of_users must be positive.")
+        if not (
+            0
+            < self.demand_minimum_mbps
+            < self.demand_maximum_mbps
+        ):
+            raise ValueError(
+                "Demand bounds must be positive and increasing."
+            )
+        if not self.mobility_routes_path.is_file():
+            raise FileNotFoundError(
+                f"Missing mobility routes: {self.mobility_routes_path}"
+            )
+
+    def path(self, relative_path: str) -> Path:
+        return PROJECT_ROOT / relative_path
+
+    @property
+    def mobility_routes_path(self) -> Path:
+        return self.path(self.mobility["routes_path"])
+
+    @property
+    def scenarios_directory(self) -> Path:
+        root = self.path(self.mobility["scenarios_root"])
+        return root / f"{self.maximum_steps}steps"
+
+    def scenario_csv(self, split: str) -> Path:
+        return self.scenarios_directory / f"{split}.csv"
+
+    def demands_csv(self, split: str) -> Path:
+        return (
+            self.scenarios_directory
+            / f"{split}_demands.csv"
+        )
+
+    @property
+    def experiment_directory(self) -> Path:
+        return (
+            self.path(self.experiment["output_root"])
+            / self.experiment["name"]
+        )
+
+    @property
+    def calibration_directory(self) -> Path:
+        return self.experiment_directory / "demand_calibration"
+
+    @property
+    def movement_pilot_directory(self) -> Path:
+        return self.experiment_directory / "movement_pilot"
+
+    @property
+    def dqn_directory(self) -> Path:
+        return self.experiment_directory / "dqn" / self.experiment_id

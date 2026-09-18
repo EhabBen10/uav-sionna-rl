@@ -15,6 +15,7 @@ from uav_rl.environment import UAVPositioningEnv
 from uav_rl.mobility import MobilityNetwork
 from uav_rl.scenarios import ScenarioDataset
 from uav_rl.scene import UAVScene
+from uav_rl.configuration import ProjectConfig
 
 def load_demands(path: Path, scenario_id: str, users: int) -> np.ndarray:
     values = {}
@@ -77,34 +78,35 @@ def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray) -> tuple[i
 
     return best_action, best_score, evaluations
 
-def make_environment(config, dataset) -> UAVPositioningEnv:
-    scene_config = config["scene"]
-    uav_config = config["uav"]
-    communication = config["communication"]
-    ray_tracing = config["ray_tracing"]
-
+def make_environment(settings: ProjectConfig, dataset: ScenarioDataset) -> UAVPositioningEnv:
+    scene_config = settings.scene
+    uav_config = settings.uav
     first_manager = dataset.create_manager(dataset.scenario_ids[0])
 
     scene = UAVScene(
-        scene_path=PROJECT_ROOT / scene_config["path"],
+        scene_path=settings.path(scene_config["path"]),
         frequency_hz=scene_config["frequency_hz"],
         initial_altitude_m=uav_config["initial_altitude_m"],
         user_positions=first_manager.positions.tolist(),
-        building_bounds_path=(
-            PROJECT_ROOT / scene_config["building_bounds_path"]
+        building_bounds_path=settings.path(
+            scene_config["building_bounds_path"]
         ),
         minimum_altitude_m=uav_config["minimum_altitude_m"],
         maximum_altitude_m=uav_config["maximum_altitude_m"],
-        horizontal_clearance_m=uav_config["horizontal_clearance_m"],
-        vertical_clearance_m=uav_config["vertical_clearance_m"],
+        horizontal_clearance_m=uav_config[
+            "horizontal_clearance_m"
+        ],
+        vertical_clearance_m=uav_config[
+            "vertical_clearance_m"
+        ],
     )
     scene.load()
 
     channel = SionnaChannel(
         scene=scene.scene,
         receivers=scene.users,
-        **communication,
-        **ray_tracing,
+        **settings.communication,
+        **settings.ray_tracing,
     )
 
     return UAVPositioningEnv(
@@ -112,10 +114,10 @@ def make_environment(config, dataset) -> UAVPositioningEnv:
         channel=channel,
         scenarios=dataset,
         movement_step=uav_config["movement_step_m"],
-        max_steps=config["environment"]["maximum_steps"],
-        time_step_s=config["mobility"]["time_step_s"],
-        demand_minimum_mbps=config["demand"]["minimum_mbps"],
-        demand_maximum_mbps=config["demand"]["maximum_mbps"],
+        max_steps=settings.maximum_steps,
+        time_step_s=settings.time_step_s,
+        demand_minimum_mbps=settings.demand_minimum_mbps,
+        demand_maximum_mbps=settings.demand_maximum_mbps,
     )
 
 def metrics_from_service(scenario_id: str,controller: str, step: int, user_id: int, service_mbps: float, demand_mbps: float, action: int,) -> dict:
@@ -179,25 +181,18 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    config = yaml.safe_load(
-        (PROJECT_ROOT / "config" / "baseline.yaml").read_text(
-            encoding="utf-8"
-        )
-    )
 
-    mobility = config["mobility"]
-    scenario_dir = (
-        PROJECT_ROOT / mobility["scenarios_directory"]
-    )
+    settings = ProjectConfig()
+    scenario_dir = settings.scenarios_directory
 
     network = MobilityNetwork.from_csv(
-        PROJECT_ROOT / mobility["routes_path"]
+        settings.mobility_routes_path
     )
     dataset = ScenarioDataset(
-        csv_path=scenario_dir / "train.csv",
-        demands_path=scenario_dir / "train_demands.csv",
+        csv_path=settings.scenario_csv("train"),
+        demands_path=settings.demands_csv("train"),
         network=network,
-        expected_users=mobility["number_of_users"],
+        expected_users=settings.number_of_users,
     )
 
     if args.scenario not in dataset.scenarios:
@@ -206,13 +201,9 @@ def main() -> None:
     demands = dataset.demands[args.scenario].copy()
     # Read stationary service for this exact training scenario.
     stationary = []
+    stationary_path = (settings.calibration_directory / "user_service.csv")
 
-    with (
-        PROJECT_ROOT
-        / "outputs"
-        / "demand_calibration_stratified20_each_scenario_300steps"
-        / "user_service.csv"
-    ).open(newline="", encoding="utf-8") as file:
+    with stationary_path.open(newline="", encoding="utf-8") as file:
         for row in csv.DictReader(file):
             if row["scenario_id"] != args.scenario:
                 continue
@@ -231,8 +222,8 @@ def main() -> None:
             )
 
     expected_rows = (
-        config["environment"]["maximum_steps"]
-        * dataset.number_of_users
+        settings.maximum_steps
+        * settings.number_of_users
     )
     if len(stationary) != expected_rows:
         raise RuntimeError(
@@ -240,9 +231,9 @@ def main() -> None:
             f"expected {expected_rows}"
         )
 
-    env = make_environment(config, dataset)
+    env = make_environment(settings, dataset)
     env.reset(
-        seed=config["training"]["seed"],
+        seed=settings.seed,
         options={"scenario_id": args.scenario},
     )
 
@@ -290,12 +281,7 @@ def main() -> None:
             f"expected {expected_rows}"
         )
 
-    output_dir = (
-        PROJECT_ROOT
-        / "outputs"
-        / "movement_pilot_300steps"
-        / args.scenario
-    )
+    output_dir = (settings.movement_pilot_directory / args.scenario)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     rows = stationary + greedy

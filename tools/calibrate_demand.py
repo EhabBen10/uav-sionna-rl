@@ -17,6 +17,7 @@ from uav_rl.environment import UAVPositioningEnv
 from uav_rl.mobility import MobilityNetwork
 from uav_rl.scenarios import ScenarioDataset
 from uav_rl.scene import UAVScene
+from uav_rl.configuration import ProjectConfig
 
 
 
@@ -113,59 +114,44 @@ def select_scenarios_per_configuration(dataset, count, seed):
 
 
 def main() -> None:
+    settings = ProjectConfig()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--per-configuration",
-        type=int,
-        default=20,
-        help="Random training scenarios per mobility configuration; default: 20.",
-    )
     parser.add_argument(
         "--limit",
         type=int,
         default=None,
-        help="Process only the first N selected scenarios for a smoke run; default: all selected.",
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=PROJECT_ROOT / "outputs" / "demand_calibration_stratified20",
+        help=(
+            "Process only the first N selected scenarios for a smoke test; "
+            "default: process the complete configured selection."
+        ),
     )
     args = parser.parse_args()
 
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive.")
-    if args.per_configuration < 1:
-        parser.error("--per-configuration must be positive.")
 
-    config_path = PROJECT_ROOT / "config" / "baseline.yaml"
-    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-
-    seed = int(config["training"]["seed"])
-    random.seed(seed)
-    np.random.seed(seed)
-
-    scene_config = config["scene"]
-    uav_config = config["uav"]
-    mobility_config = config["mobility"]
-
-    network = MobilityNetwork.from_csv(
-        PROJECT_ROOT / mobility_config["routes_path"]
+    config = settings.raw
+    seed = settings.seed
+    output_directory = settings.calibration_directory
+    scenarios_per_configuration = int(
+        settings.calibration["scenarios_per_configuration"]
     )
 
+    random.seed(seed)
+    np.random.seed(seed)
+    scene_config = settings.scene
+    uav_config = settings.uav
+    network = MobilityNetwork.from_csv(settings.mobility_routes_path)
+
     dataset = ScenarioDataset(
-        csv_path=(
-            PROJECT_ROOT
-            / mobility_config["scenarios_directory"]
-            / "train.csv"
-        ),
+        csv_path=settings.scenario_csv("train"),
         network=network,
-        expected_users=mobility_config["number_of_users"],
+        expected_users=settings.number_of_users,
     )
 
     dummy_demand_mbps = (
-    float(config["demand"]["minimum_mbps"])
-    + float(config["demand"]["maximum_mbps"])
+        settings.demand_minimum_mbps
+        + settings.demand_maximum_mbps
     ) / 2
 
     dataset.demands = {
@@ -178,15 +164,17 @@ def main() -> None:
     }
 
     selected_ids, selected_by_configuration = select_scenarios_per_configuration(
-        dataset, args.per_configuration, seed
+        dataset,
+        scenarios_per_configuration,
+        seed,
     )
     scenario_ids = selected_ids
     if args.limit is not None:
         scenario_ids = scenario_ids[:args.limit]
 
     # Preserve settings and refuse to mix different configurations.
-    args.output.mkdir(parents=True, exist_ok=True)
-    manifest_path = args.output / "manifest.yaml"
+    output_directory.mkdir(parents=True, exist_ok=True)
+    manifest_path = output_directory / "manifest.yaml"
 
     manifest = {
         "config": config,
@@ -200,7 +188,7 @@ def main() -> None:
         "selection": {
             "method": "random_without_replacement_per_configuration",
             "seed": seed,
-            "per_configuration": args.per_configuration,
+            "per_configuration": scenarios_per_configuration,
             "selected_by_configuration": selected_by_configuration,
             "processing_order": list(selected_ids),
         },
@@ -223,12 +211,12 @@ def main() -> None:
     first_manager = dataset.create_manager(scenario_ids[0])
 
     scene = UAVScene(
-        scene_path=PROJECT_ROOT / scene_config["path"],
+        scene_path=settings.path(scene_config["path"]),
         frequency_hz=scene_config["frequency_hz"],
         initial_altitude_m=uav_config["initial_altitude_m"],
         user_positions=first_manager.positions.tolist(),
-        building_bounds_path=(
-            PROJECT_ROOT / scene_config["building_bounds_path"]
+        building_bounds_path=settings.path(
+            scene_config["building_bounds_path"]
         ),
         minimum_altitude_m=uav_config["minimum_altitude_m"],
         maximum_altitude_m=uav_config["maximum_altitude_m"],
@@ -240,8 +228,8 @@ def main() -> None:
     channel = SionnaChannel(
         scene=scene.scene,
         receivers=scene.users,
-        **config["communication"],
-        **config["ray_tracing"],
+        **settings.communication,
+        **settings.ray_tracing,
     )
 
     env = UAVPositioningEnv(
@@ -249,10 +237,10 @@ def main() -> None:
         channel=channel,
         scenarios=dataset,
         movement_step=uav_config["movement_step_m"],
-        max_steps=config["environment"]["maximum_steps"],
-        time_step_s=mobility_config["time_step_s"],
-        demand_minimum_mbps=config["demand"]["minimum_mbps"],
-        demand_maximum_mbps=config["demand"]["maximum_mbps"],
+        max_steps=settings.maximum_steps,
+        time_step_s=settings.time_step_s,
+        demand_minimum_mbps=settings.demand_minimum_mbps,
+        demand_maximum_mbps=settings.demand_maximum_mbps,
     )
 
     fields = [
@@ -272,15 +260,17 @@ def main() -> None:
     completed_now = 0
 
     all_rows, initialization_rows, completed = load_recordings(
-        args.output, env.max_steps, env.num_users
+        output_directory,
+        env.max_steps,
+        env.num_users,
     )
     initialization_fields = [
         "scenario_id", "configuration", "centroid_x", "centroid_y",
         "initial_uav_x", "initial_uav_y", "initial_uav_z",
         "horizontal_adjustment_m", "rows", "elapsed_seconds",
     ]
-    rate_path = args.output / "user_service.csv"
-    init_path = args.output / "initialization.csv"
+    rate_path = output_directory / "user_service.csv"
+    init_path = output_directory / "initialization.csv"
     write_csv_atomic(init_path, initialization_fields, initialization_rows)
     write_csv_atomic(rate_path, fields, all_rows)
 
@@ -292,7 +282,7 @@ def main() -> None:
     progress = tqdm(pending_ids, desc="Calibrating demand", unit="scenario")
 
     for scenario_id in progress:
-        csv_path = args.output / "current_scenario.csv"
+        csv_path = output_directory / "current_scenario.csv"
 
         scenario_start = time.perf_counter()
 
@@ -326,20 +316,24 @@ def main() -> None:
                     atol=1e-4,
                 )
 
-                capacities = np.asarray(
-                    info["rates_mbps"], dtype=float
-                )
+                capacities = np.asarray(info["rates_mbps"], dtype=float)
+                services = np.asarray(info["service_mbps"], dtype=float)
 
                 if (
                     capacities.shape != (env.num_users,)
+                    or services.shape != (env.num_users,)
                     or not np.all(np.isfinite(capacities))
+                    or not np.all(np.isfinite(services))
                     or np.any(capacities < 0)
+                    or np.any(services < 0)
                 ):
                     raise RuntimeError(
                         f"Invalid capacities in {scenario_id}."
                     )
 
-                for user_id, capacity in enumerate(capacities):
+                for user_id, (capacity, service) in enumerate(
+                    zip(capacities, services)
+                ):
                     position = info["user_positions"][user_id]
 
                     writer.writerow({
@@ -352,9 +346,7 @@ def main() -> None:
                         "user_y": float(position[1]),
                         "user_z": float(position[2]),
                         "capacity_mbps": float(capacity),
-                        "service_mbps": float(
-                            capacity / env.num_users
-                        ),
+                        "service_mbps": float(service),
                     })
                     row_count += 1
 

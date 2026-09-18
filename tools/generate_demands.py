@@ -1,16 +1,21 @@
 """Assign episode-fixed individual demands to all existing mobility splits.
 
-One generator seeded from training.seed is used in the fixed order
+One generator seeded from experiment.seed is used in the fixed order
 train, validation, test. Existing mobility routes and speeds are never changed.
 """
 
 import csv
 from pathlib import Path
+import sys
 
 import numpy as np
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from uav_rl.configuration import ProjectConfig
+
 SPLITS = ("train", "validation", "test")
 
 
@@ -39,26 +44,21 @@ def scenario_user_counts(path: Path, expected_users: int) -> dict[str, int]:
 
 
 def main() -> None:
-    config = yaml.safe_load(
-        (PROJECT_ROOT / "config" / "baseline.yaml").read_text(encoding="utf-8")
-    )
-    minimum = float(config["demand"]["minimum_mbps"])
-    maximum = float(config["demand"]["maximum_mbps"])
-    seed = int(config["training"]["seed"])
-    expected_users = int(config["mobility"]["number_of_users"])
-    directory = PROJECT_ROOT / config["mobility"]["scenarios_directory"]
+    settings = ProjectConfig()
 
-    if not (np.isfinite(minimum) and np.isfinite(maximum) and 0 < minimum < maximum):
-        raise ValueError("Demand bounds must be positive, finite, and ordered")
-    if expected_users < 1:
-        raise ValueError("number_of_users must be positive")
-
+    minimum = settings.demand_minimum_mbps
+    maximum = settings.demand_maximum_mbps
+    seed = settings.seed
+    expected_users = settings.number_of_users
     # Validate all inputs and destinations before generating any demands.
     counts_by_split = {}
     for split in SPLITS:
-        source = directory / f"{split}.csv"
-        output = directory / f"{split}_demands.csv"
-        metadata = directory / f"{split}_demands.yaml"
+        source = settings.scenario_csv(split)
+        output = settings.demands_csv(split)
+        metadata = (
+            settings.scenarios_directory
+            / f"{split}_demands.yaml"
+        )
         if output.exists() or metadata.exists():
             raise FileExistsError(f"Demand output already exists: {output}")
         counts_by_split[split] = scenario_user_counts(source, expected_users)
@@ -66,9 +66,12 @@ def main() -> None:
     rng = np.random.default_rng(seed)
     for split in SPLITS:
         counts = counts_by_split[split]
-        source = directory / f"{split}.csv"
-        output = directory / f"{split}_demands.csv"
-        metadata = directory / f"{split}_demands.yaml"
+        source = settings.scenario_csv(split)
+        output = settings.demands_csv(split)
+        metadata = (
+            settings.scenarios_directory
+            / f"{split}_demands.yaml"
+        )
         rows = [
             {
                 "scenario_id": scenario_id,
