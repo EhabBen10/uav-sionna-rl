@@ -91,6 +91,10 @@ def main() -> None:
             "diffuse_reflection"
         ],
         refraction=ray_tracing_config["refraction"],
+        samples_per_src=ray_tracing_config["samples_per_src"],
+        max_num_paths_per_src=ray_tracing_config[
+            "max_num_paths_per_src"
+        ],
     )
 
     # 3. Environment

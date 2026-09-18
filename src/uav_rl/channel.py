@@ -36,6 +36,8 @@ class SionnaChannel:
         diffuse_reflection: bool = False,
         refraction: bool = False,
         seed: int = 41,
+        samples_per_src: int = 1_000_000,
+        max_num_paths_per_src: int = 1_000_000,
     ) -> None:
         self._validate_inputs(
             bandwidth_hz=bandwidth_hz,
@@ -43,6 +45,8 @@ class SionnaChannel:
             noise_figure_db=noise_figure_db,
             num_subcarriers=num_subcarriers,
             max_depth=max_depth,
+            samples_per_src=samples_per_src,
+            max_num_paths_per_src=max_num_paths_per_src,
             receivers=receivers,
         )
 
@@ -58,6 +62,8 @@ class SionnaChannel:
 
         # Ray-tracing parameters
         self.max_depth = int(max_depth)
+        self.samples_per_src = int(samples_per_src)
+        self.max_num_paths_per_src = int(max_num_paths_per_src)
         self.los = bool(los)
         self.specular_reflection = bool(specular_reflection)
         self.diffuse_reflection = bool(diffuse_reflection)
@@ -123,6 +129,8 @@ class SionnaChannel:
         return self.path_solver(
             scene=self.scene,
             max_depth=self.max_depth,
+            samples_per_src=self.samples_per_src,
+            max_num_paths_per_src=self.max_num_paths_per_src,
             los=self.los,
             specular_reflection=self.specular_reflection,
             diffuse_reflection=self.diffuse_reflection,
@@ -307,6 +315,8 @@ class SionnaChannel:
         noise_figure_db: float,
         num_subcarriers: int,
         max_depth: int,
+        samples_per_src: int,
+        max_num_paths_per_src: int,
         receivers: Sequence[Receiver],
     ) -> None:
         """Validate physical and ray-tracing parameters."""
@@ -339,4 +349,14 @@ class SionnaChannel:
         if max_depth < 0:
             raise ValueError(
                 "Maximum ray-tracing depth cannot be negative."
+            )
+
+        if samples_per_src <= 0:
+            raise ValueError(
+                "samples_per_src must be greater than zero."
+            )
+
+        if max_num_paths_per_src <= 0:
+            raise ValueError(
+                "max_num_paths_per_src must be greater than zero."
             )
