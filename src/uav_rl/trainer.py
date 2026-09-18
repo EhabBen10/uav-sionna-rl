@@ -47,16 +47,15 @@ class DQNTrainer:
         total_training_steps = 0
         scenario_ids = list(self.env.scenarios.scenario_ids)
 
-        # if self.num_episodes != len(scenario_ids):
-        #     raise ValueError(
-        #         "For one complete training pass, num_episodes must equal "
-        #         f"the number of scenarios: {len(scenario_ids)}."
-        #     )
+        if self.num_episodes != len(scenario_ids):
+            raise ValueError(
+                "For one complete training pass, num_episodes must equal "
+                f"the number of scenarios: {len(scenario_ids)}."
+            )
 
         # Use a separate random generator for reproducible scenario ordering.
         scenario_rng = random.Random(self.seed)
         scenario_rng.shuffle(scenario_ids)
-        scenario_ids = scenario_ids[:self.num_episodes]
 
         for episode, scenario_id in enumerate(scenario_ids, start=1):
             movers = self.env.scenarios.scenarios[scenario_id]

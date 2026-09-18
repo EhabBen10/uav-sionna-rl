@@ -182,7 +182,7 @@ def main() -> None:
         scenario_summaries = []
         all_decision_times = []
 
-        scenario_ids = datasets["validation"].scenario_ids[:1]
+        scenario_ids = datasets["validation"].scenario_ids
 
         print(
             f"\nValidation after training episode {episode}: "
