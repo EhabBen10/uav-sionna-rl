@@ -148,6 +148,79 @@ def main() -> None:
     experiment.create_run_directory()
     experiment.save_config(config)
 
+    validation_scenarios_by_configuration = {}
+
+    for scenario_id in datasets["validation"].scenario_ids:
+        movers = datasets["validation"].scenarios[scenario_id]
+
+        group_configuration = "+".join(
+            str(size)
+            for size in sorted(
+                mover["number_of_users"] for mover in movers
+            )
+        )
+
+        validation_scenarios_by_configuration.setdefault(
+            group_configuration,
+            [],
+        ).append(scenario_id)
+
+    expected_configuration_count = len(
+        config["mobility_generation"]["group_configurations"]
+    )
+
+    if (
+        len(validation_scenarios_by_configuration)
+        != expected_configuration_count
+    ):
+        raise ValueError(
+            f"Expected {expected_configuration_count} validation "
+            "configurations, found "
+            f"{len(validation_scenarios_by_configuration)}."
+        )
+
+    # Select this subset once and reuse it at every checkpoint so that
+    # validation scores remain directly comparable.
+    validation_rng = random.Random(seed)
+    selected_validation_scenario_ids = []
+    validation_subset_rows = []
+
+    for group_configuration in sorted(
+        validation_scenarios_by_configuration
+    ):
+        scenario_ids = validation_scenarios_by_configuration[
+            group_configuration
+        ].copy()
+        validation_rng.shuffle(scenario_ids)
+
+        if len(scenario_ids) < 2:
+            raise ValueError(
+                f"Validation configuration {group_configuration} "
+                "contains fewer than two scenarios."
+            )
+
+        for scenario_id in scenario_ids[:2]:
+            selected_validation_scenario_ids.append(scenario_id)
+            validation_subset_rows.append({
+                "scenario_id": scenario_id,
+                "group_configuration": group_configuration,
+            })
+
+    experiment.append_csv_rows(
+        "validation_subset.csv",
+        validation_subset_rows,
+    )
+
+    print(
+        "Fixed validation subset: "
+        f"{len(selected_validation_scenario_ids)} scenarios"
+    )
+    for row in validation_subset_rows:
+        print(
+            f"  {row['scenario_id']} | "
+            f"configuration={row['group_configuration']}"
+        )
+
     validation_interval = 100
     best_validation_score = -float("inf")
 
@@ -186,7 +259,7 @@ def main() -> None:
         scenario_summaries = []
         all_decision_times = []
 
-        scenario_ids = datasets["validation"].scenario_ids
+        scenario_ids = selected_validation_scenario_ids
 
         print(
             f"\nValidation after training episode {episode}: "

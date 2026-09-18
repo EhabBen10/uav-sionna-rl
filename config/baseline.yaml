@@ -52,15 +52,15 @@ experiment:
   name: demand_300s_seed41
   output_root: outputs
   seed: 41
-  id: samples50k_paths5k
+  id: samples50k_paths5k_350ep
 
 training:
-  episodes: 500
+  episodes: 350
   learning_rate: 0.001
   discount_factor: 0.99
   epsilon_start: 1.0
   epsilon_min: 0.05
-  epsilon_decay: 0.99998002
+  epsilon_decay: 0.99997146
   replay_memory_size: 10000
   batch_size: 64
   target_sync_rate: 100
