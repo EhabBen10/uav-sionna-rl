@@ -2,9 +2,10 @@ import random
 
 import numpy as np
 import torch
-
+from collections.abc import Callable
 from uav_rl.agent import DQNAgent
 from uav_rl.environment import UAVPositioningEnv
+from time import perf_counter
 
 
 class DQNTrainer:
@@ -32,10 +33,6 @@ class DQNTrainer:
         self.num_episodes = num_episodes
         self.seed = seed
 
-        self.episode_rewards: list[float] = []
-        self.episode_losses: list[float] = []
-        self.episode_lengths: list[int] = []
-
         self._set_seed()
 
     def _set_seed(self) -> None:
@@ -45,66 +42,53 @@ class DQNTrainer:
 
         self.env.action_space.seed(self.seed)
 
-    def train(self) -> list[dict]:
+    def train(self, on_episode_end: Callable[[dict], None] | None = None,) -> list[dict]:
         training_results = []
+        total_training_steps = 0
+        scenario_ids = list(self.env.scenarios.scenario_ids)
 
-        for episode in range(self.num_episodes):
-            episode_rates_mbps = []
-            episode_satisfaction = []
-            episode_minimum_satisfaction = []
-            episode_fulfillment = []
-            episode_all_fulfilled = []
-            episode_unmet_mbps = []
+        # if self.num_episodes != len(scenario_ids):
+        #     raise ValueError(
+        #         "For one complete training pass, num_episodes must equal "
+        #         f"the number of scenarios: {len(scenario_ids)}."
+        #     )
 
-            if episode == 0:
-                state, _ = self.env.reset(seed=self.seed)
-            else:
-                state, _ = self.env.reset()
-                
+        # Use a separate random generator for reproducible scenario ordering.
+        scenario_rng = random.Random(self.seed)
+        scenario_rng.shuffle(scenario_ids)
+        scenario_ids = scenario_ids[:self.num_episodes]
+
+        for episode, scenario_id in enumerate(scenario_ids, start=1):
+            movers = self.env.scenarios.scenarios[scenario_id]
+
+            group_sizes = sorted(
+                mover["number_of_users"] for mover in movers
+            )
+
+            group_configuration = "+".join(
+                str(size) for size in group_sizes
+            )
+
+            state, _ = self.env.reset(
+                seed=self.seed if episode == 1 else None,
+                options={"scenario_id": scenario_id},
+            )
+                            
             done = False
 
             episode_reward = 0.0
-            episode_losses = []
+            satisfaction_sum = 0.0
             episode_length = 0
 
             while not done:
-                action, is_exploratory = self.agent.select_action(
+                action, _ = self.agent.select_action(
                     state,
                     training=True,
                 )
 
-                (
-                    next_state,
-                    reward,
-                    terminated,
-                    truncated,
-                    info,
-                ) = self.env.step(action)
-                mean_rate_mbps = float(np.mean(info["rates_mbps"]))
-
-                episode_rates_mbps.append(mean_rate_mbps)
-                episode_satisfaction.append(float(np.mean(info["satisfaction"])))
-                episode_minimum_satisfaction.append(float(np.min(info["satisfaction"])))
-                episode_fulfillment.append(float(np.mean(info["fulfilled"])))
-                episode_all_fulfilled.append(float(np.all(info["fulfilled"])))
-                episode_unmet_mbps.append(float(np.sum(info["unmet_mbps"])))
-
-                source = "random" if is_exploratory else "policy"
-
-                if episode in [0, 9, 19, 40, 49, 99]:
-                    print(
-                        f"Episode {episode + 1}, "
-                        f"step {episode_length + 1}, "
-                        f"action={self.ACTION_NAMES[action]}, "
-                        f"source={source}, "
-                        f"uav={info['uav_position']}, "
-                        f"reward={reward:.3f}, "
-                        f"rate={mean_rate_mbps:.2f} Mbps, "
-                        f"satisfaction={episode_satisfaction[-1]:.3f}, "
-                        f"epsilon={self.agent.epsilon:.3f}"
-                    )
-                
-
+                next_state, reward, terminated, truncated, info = (
+                    self.env.step(action)
+                )
                 done = terminated or truncated
 
                 self.agent.store_transition(
@@ -114,179 +98,214 @@ class DQNTrainer:
                     next_state,
                     done,
                 )
-
                 loss = self.agent.optimize()
-
+                # Preserve the existing update-based exponential decay.
                 if loss is not None:
-                    episode_losses.append(loss)
                     self.agent.decay_epsilon()
                     self.agent.update_target_network()
 
-                episode_reward += reward
+                episode_reward += float(reward)
+                satisfaction_sum += float(np.mean(info["satisfaction"]))
                 episode_length += 1
+                state = next_state
+            total_training_steps += episode_length
+            episode_metrics = {
+                "episode": episode,
+                "scenario_id": scenario_id,
+                "group_configuration": group_configuration,
+                "total_training_steps": total_training_steps,
+                "total_reward": episode_reward,
+                "mean_satisfaction": satisfaction_sum / episode_length,
+            }
+            training_results.append(episode_metrics)
+            if on_episode_end is not None:
+                on_episode_end(episode_metrics)
+
+            print(
+                f"Episode {episode}/{self.num_episodes} | "
+                f"scenario={scenario_id} | "
+                f"configuration={group_configuration} | "
+                f"training_steps={total_training_steps} | "
+                f"reward={episode_metrics['total_reward']:.2f} | "
+                f"satisfaction={episode_metrics['mean_satisfaction']:.3f}"
+            )
+
+        return training_results
+
+    def evaluate(self, env: UAVPositioningEnv, scenario_id: str,) -> dict:
+        state, info = env.reset(
+            seed=self.seed,
+            options={"scenario_id": scenario_id},
+        )
+
+        movers = env.scenarios.scenarios[scenario_id]
+        group_configuration = "+".join(
+            str(size)
+            for size in sorted(
+                mover["number_of_users"] for mover in movers
+            )
+        )
+
+        uav_rows = []
+        user_rows = []
+
+        previous_position = np.asarray(
+            info["uav_position"],
+            dtype=float,
+        ).copy()
+
+        distance_traveled_m = 0.0
+
+        def record_step(
+            info: dict,
+            action=None,
+            reward=None,
+            decision_time_ms=None,
+        ) -> None:
+            measured = "satisfaction" in info
+            position = info["uav_position"]
+
+            uav_rows.append({
+                "step": int(info["step"]),
+                "time_s": float(info["step"] * env.time_step_s),
+                "uav_x": float(position[0]),
+                "uav_y": float(position[1]),
+                "uav_z": float(position[2]),
+                "action": (
+                    self.ACTION_NAMES[action]
+                    if action is not None else None
+                ),
+                "movement_valid": (
+                    bool(info["movement_valid"])
+                    if action is not None else None
+                ),
+                "reward": (
+                    float(reward) if reward is not None else None
+                ),
+                "decision_time_ms": decision_time_ms,
+                "mean_satisfaction": (
+                    float(np.mean(info["satisfaction"]))
+                    if measured else None
+                ),
+                "minimum_satisfaction": (
+                    float(np.min(info["satisfaction"]))
+                    if measured else None
+                ),
+                "fulfillment_fraction": (
+                    float(np.mean(info["fulfilled"]))
+                    if measured else None
+                ),
+            })
+
+            for user_id, user_position in enumerate(
+                info["user_positions"]
+            ):
+                user_rows.append({
+                    "step": int(info["step"]),
+                    "time_s": float(
+                        info["step"] * env.time_step_s
+                    ),
+                    "user_id": user_id,
+                    "user_x": float(user_position[0]),
+                    "user_y": float(user_position[1]),
+                    "user_z": float(user_position[2]),
+                    "demand_mbps": float(
+                        info["demands_mbps"][user_id]
+                    ),
+                    "service_mbps": (
+                        float(info["service_mbps"][user_id])
+                        if measured else None
+                    ),
+                    "satisfaction": (
+                        float(info["satisfaction"][user_id])
+                        if measured else None
+                    ),
+                    "fulfilled": (
+                        bool(info["fulfilled"][user_id])
+                        if measured else None
+                    ),
+                })
+
+        # Initial positions, before any action or service measurement.
+        record_step(info)
+
+        was_training = self.agent.policy_dqn.training
+        self.agent.policy_dqn.eval()
+
+        try:
+            done = False
+
+            while not done:
+                started = perf_counter()
+
+                action, _ = self.agent.select_action(
+                    state,
+                    training=False,
+                )
+
+                decision_time_ms = (
+                    perf_counter() - started
+                ) * 1000.0
+
+                next_state, reward, terminated, truncated, info = (
+                    env.step(action)
+                )
+
+                done = terminated or truncated
+
+                position = np.asarray(
+                    info["uav_position"],
+                    dtype=float,
+                )
+
+                distance_traveled_m += float(
+                    np.linalg.norm(position - previous_position)
+                )
+                previous_position = position.copy()
+
+                record_step(
+                    info,
+                    action=action,
+                    reward=reward,
+                    decision_time_ms=decision_time_ms,
+                )
 
                 state = next_state
 
-            self.episode_rewards.append(episode_reward)
-            self.episode_lengths.append(episode_length)
+        finally:
+            self.agent.policy_dqn.train(was_training)
 
-            if episode_losses:
-                mean_loss = float(np.mean(episode_losses))
-            else:
-                mean_loss = 0.0
+        # Exclude timestep 0 from service and decision-time statistics.
+        measured_rows = uav_rows[1:]
+        decision_times = [
+            row["decision_time_ms"] for row in measured_rows
+        ]
 
-            self.episode_losses.append(mean_loss)
-            average_rate_mbps = float(
-                np.mean(episode_rates_mbps)
-            )
+        summary = {
+            "scenario_id": scenario_id,
+            "group_configuration": group_configuration,
+            "episode_length": len(measured_rows),
+            "total_reward": float(sum(
+                row["reward"] for row in measured_rows
+            )),
+            "mean_satisfaction": float(np.mean([
+                row["mean_satisfaction"] for row in measured_rows
+            ])),
+            "fulfillment_fraction": float(np.mean([
+                row["fulfillment_fraction"] for row in measured_rows
+            ])),
+            "mean_timestep_minimum": float(np.mean([
+                row["minimum_satisfaction"] for row in measured_rows
+            ])),
+            "distance_traveled_m": distance_traveled_m,
+            "mean_decision_time_ms": float(np.mean(decision_times)),
+            "p95_decision_time_ms": float(
+                np.percentile(decision_times, 95)
+            ),
+        }
 
-            training_results.append(
-                {
-                    "episode": episode + 1,
-                    "total_reward": float(episode_reward),
-                    "average_rate_mbps": average_rate_mbps,
-                    "mean_satisfaction": float(np.mean(episode_satisfaction)),
-                    "mean_timestep_minimum": float(np.mean(episode_minimum_satisfaction)),
-                    "fulfillment_fraction": float(np.mean(episode_fulfillment)),
-                    "all_users_fulfilled_fraction": float(np.mean(episode_all_fulfilled)),
-                    "unmet_mbit": float(np.sum(episode_unmet_mbps) * self.env.time_step_s),
-                    "mean_loss": mean_loss,
-                    "epsilon": float(self.agent.epsilon),
-                    "episode_length": episode_length,
-                }
-            )
-
-            print(
-                f"Episode {episode + 1}/{self.num_episodes} | "
-                f"reward={episode_reward:.2f} | "
-                f"satisfaction={np.mean(episode_satisfaction):.3f} | "
-                f"loss={mean_loss:.4f} | "
-                f"epsilon={self.agent.epsilon:.3f}"
-            )
-        return training_results
-        
-
-    def evaluate(self,env: UAVPositioningEnv,scenario_id: str,) -> dict:
-        trajectory = []
-        state, _ = env.reset(seed=self.seed,options={"scenario_id": scenario_id},)
-
-        done = False
-        step = 0
-
-        rates_mbps = []
-        satisfaction = []
-        minimum_satisfaction = []
-        fulfillment = []
-        all_fulfilled = []
-        unmet_mbps = []
-        total_reward = 0.0
-
-        best_rate_mbps = float("-inf")
-        best_uav_position = None
-
-        print("\nGreedy evaluation")
-        print("=" * 80)
-
-        while not done:
-            
-            # Q-values for the current state, before executing an action.
-            q_values = self.agent.get_q_values(state)
-
-            action, _ = self.agent.select_action(
-                state,
-                training=False,
-            )
-            
-            (
-                next_state,
-                reward,
-                terminated,
-                truncated,
-                info,
-            ) = env.step(action)
-            
-
-            done = terminated or truncated
-            step += 1
-
-            mean_rate_mbps = float(np.mean(info["rates_mbps"]))
-            rates_mbps.append(mean_rate_mbps)
-            satisfaction.append(float(np.mean(info["satisfaction"])))
-            minimum_satisfaction.append(float(np.min(info["satisfaction"])))
-            fulfillment.append(float(np.mean(info["fulfilled"])))
-            all_fulfilled.append(float(np.all(info["fulfilled"])))
-            unmet_mbps.append(float(np.sum(info["unmet_mbps"])))
-            total_reward += reward
-
-            if mean_rate_mbps > best_rate_mbps:
-                best_rate_mbps = mean_rate_mbps
-                best_uav_position = info["uav_position"].copy()
-
-            trajectory.append(
-                {
-                    "step": step,
-                    "action": self.ACTION_NAMES[action],
-                    "uav_x": float(info["uav_position"][0]),
-                    "uav_y": float(info["uav_position"][1]),
-                    "uav_z": float(info["uav_position"][2]),
-                    "reward": float(reward),
-                    "rate_mbps": mean_rate_mbps,
-                    "mean_satisfaction": satisfaction[-1],
-                    "minimum_satisfaction": minimum_satisfaction[-1],
-                    "fulfillment_fraction": fulfillment[-1],
-                    "all_users_fulfilled": bool(all_fulfilled[-1]),
-                    "unmet_mbit": unmet_mbps[-1] * env.time_step_s,
-                    "movement_valid": bool(
-                        info["movement_valid"]
-                    ),
-                }
-            )
-
-            print(
-                f"Evaluation step {step}, "
-                f"action={self.ACTION_NAMES[action]}, "
-                f"uav={info['uav_position']}, "
-                f"reward={reward:.3f}, "
-                f"rate={mean_rate_mbps:.2f} Mbps, "
-                f"satisfaction={satisfaction[-1]:.3f}, "
-                f"movement_valid={info['movement_valid']}"
-                f"q_values={np.round(q_values, 2)}, "
-            )
-
-            state = next_state
-        average_rate_mbps = float(np.mean(rates_mbps))
-        final_rate_mbps = float(rates_mbps[-1])
-
-        print("-" * 80)
-        print("Evaluation summary")
-        print(f"Total scaled reward: {total_reward:.3f}")
-        print(f"Average rate: {average_rate_mbps:.2f} Mbps")
-        print(f"Mean satisfaction: {np.mean(satisfaction):.3f}")
-        print(f"Maximum rate: {best_rate_mbps:.2f} Mbps")
-        print(f"Final rate: {final_rate_mbps:.2f} Mbps")
-        print(f"Best UAV position: {best_uav_position}")
-        print(f"Final UAV position: {info['uav_position']}")
         return {
-            "trajectory": trajectory,
-            "summary": {
-                "total_reward": float(total_reward),
-                "average_rate_mbps": average_rate_mbps,
-                "mean_satisfaction": float(np.mean(satisfaction)),
-                "mean_timestep_minimum": float(np.mean(minimum_satisfaction)),
-                "fulfillment_fraction": float(np.mean(fulfillment)),
-                "all_users_fulfilled_fraction": float(np.mean(all_fulfilled)),
-                "unmet_mbit": float(np.sum(unmet_mbps) * env.time_step_s),
-                "maximum_rate_mbps": float(
-                    best_rate_mbps
-                ),
-                "final_rate_mbps": final_rate_mbps,
-                "best_uav_position": [
-                    float(value)
-                    for value in best_uav_position
-                ],
-                "final_uav_position": [
-                    float(value)
-                    for value in info["uav_position"]
-                ],
-            },
+            "summary": summary,
+            "uav_trajectory": uav_rows,
+            "user_trajectory": user_rows,
         }

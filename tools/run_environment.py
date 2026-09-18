@@ -144,41 +144,160 @@ def main() -> None:
     experiment.create_run_directory()
     experiment.save_config(config)
 
-    training_results = trainer.train()
+    validation_interval = 100
+    best_validation_score = -float("inf")
 
-    experiment.save_checkpoint(agent.get_checkpoint_state())
-    experiment.save_training_metrics(training_results)
+    def on_episode_end(training_metrics: dict) -> None:
+        nonlocal best_validation_score
 
-    validation_summaries = []
+        # Save every training episode immediately.
+        experiment.append_training_metrics(training_metrics)
 
-    for scenario_id in datasets["validation"].scenario_ids:
-        result = trainer.evaluate(
-            env=validation_env,
-            scenario_id=scenario_id,
+        episode = training_metrics["episode"]
+
+        if (
+            episode % validation_interval != 0
+            and episode != trainer.num_episodes
+        ):
+            return
+
+        checkpoint_file = f"checkpoint_episode_{episode:04d}.pt"
+
+        checkpoint_metadata = {
+            "training_episode": episode,
+            "total_training_steps": (
+                training_metrics["total_training_steps"]
+            ),
+            "checkpoint_file": checkpoint_file,
+        }
+
+        checkpoint_state = agent.get_checkpoint_state()
+        checkpoint_state.update(checkpoint_metadata)
+
+        experiment.save_checkpoint(
+            checkpoint_state,
+            filename=checkpoint_file,
         )
 
-        validation_summaries.append({
-            "scenario_id": scenario_id,
-            **result["summary"],
-        })
+        scenario_summaries = []
+        all_decision_times = []
 
-    mean_rate = float(np.mean([
-        result["average_rate_mbps"]
-        for result in validation_summaries
-    ]))
-    mean_satisfaction = float(np.mean([
-        result["mean_satisfaction"] for result in validation_summaries
-    ]))
+        scenario_ids = datasets["validation"].scenario_ids[:1]
 
-    print(f"Validation mean rate: {mean_rate:.2f} Mbps")
-    print(f"Validation mean satisfaction: {mean_satisfaction:.3f}")
+        print(
+            f"\nValidation after training episode {episode}: "
+            f"{len(scenario_ids)} scenarios"
+        )
 
-    experiment.save_evaluation_summary({
-        "split": "validation",
-        "average_rate_mbps": mean_rate,
-        "mean_satisfaction": mean_satisfaction,
-        "scenario_summaries": validation_summaries,
-    })
+        for evaluation_episode, scenario_id in enumerate(
+            scenario_ids,
+            start=1,
+        ):
+            result = trainer.evaluate(
+                env=validation_env,
+                scenario_id=scenario_id,
+            )
+
+            summary = {
+                **checkpoint_metadata,
+                "evaluation_episode": evaluation_episode,
+                **result["summary"],
+            }
+
+            scenario_summaries.append(summary)
+
+            experiment.append_csv_rows(
+                "validation_scenarios.csv",
+                [summary],
+            )
+
+            trajectory_metadata = {
+                **checkpoint_metadata,
+                "evaluation_episode": evaluation_episode,
+                "scenario_id": scenario_id,
+                "group_configuration": summary["group_configuration"],
+            }
+
+            experiment.append_csv_rows(
+                "validation_uav_trajectory.csv",
+                [
+                    {**trajectory_metadata, **row}
+                    for row in result["uav_trajectory"]
+                ],
+            )
+
+            experiment.append_csv_rows(
+                "validation_user_trajectory.csv",
+                [
+                    {**trajectory_metadata, **row}
+                    for row in result["user_trajectory"]
+                ],
+            )
+
+            all_decision_times.extend(
+                row["decision_time_ms"]
+                for row in result["uav_trajectory"]
+                if row["decision_time_ms"] is not None
+            )
+
+            print(
+                f"  {evaluation_episode}/{len(scenario_ids)} | "
+                f"{scenario_id} | "
+                f"satisfaction={summary['mean_satisfaction']:.3f}"
+            )
+
+        checkpoint_summary = {
+            **checkpoint_metadata,
+            "scenario_count": len(scenario_summaries),
+        }
+
+        # Each scenario receives equal weight.
+        for metric in (
+            "total_reward",
+            "mean_satisfaction",
+            "fulfillment_fraction",
+            "mean_timestep_minimum",
+            "distance_traveled_m",
+        ):
+            checkpoint_summary[metric] = float(np.mean([
+                row[metric] for row in scenario_summaries
+            ]))
+
+        # Pool individual decisions for the overall timing statistics.
+        checkpoint_summary["mean_decision_time_ms"] = float(
+            np.mean(all_decision_times)
+        )
+        checkpoint_summary["p95_decision_time_ms"] = float(
+            np.percentile(all_decision_times, 95)
+        )
+
+        score = checkpoint_summary["mean_satisfaction"]
+        is_best = score > best_validation_score
+        checkpoint_summary["is_best_so_far"] = is_best
+
+        experiment.append_csv_rows(
+            "validation_checkpoints.csv",
+            [checkpoint_summary],
+        )
+
+        if is_best:
+            best_validation_score = score
+            checkpoint_state["validation_mean_satisfaction"] = score
+
+            experiment.save_checkpoint(
+                checkpoint_state,
+                filename="best_checkpoint.pt",
+            )
+
+        print(
+            f"Validation mean satisfaction: {score:.3f} | "
+            f"best so far: {best_validation_score:.3f}\n"
+        )
+
+    trainer.train(on_episode_end=on_episode_end)
+
+    # Preserve the existing filename for the final training model.
+    experiment.save_checkpoint(agent.get_checkpoint_state())
 
 
 if __name__ == "__main__":
