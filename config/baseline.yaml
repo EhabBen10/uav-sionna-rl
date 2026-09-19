@@ -22,7 +22,7 @@ mobility:
 
 demand:
   minimum_mbps: 23.0
-  maximum_mbps: 40.0
+  maximum_mbps: 30.0
   allocation: equal_airtime
   queueing: false
 
@@ -52,7 +52,7 @@ experiment:
   name: demand_300s_seed41
   output_root: outputs
   seed: 41
-  id: samples50k_paths5k_350ep
+  id: 350ep_1config
 
 training:
   episodes: 350
@@ -72,13 +72,7 @@ mobility_generation:
     test: 50
 
   group_configurations:
-    - [1, 1, 1, 1, 1, 1]
     - [1, 1, 1, 3]
-    - [1, 1, 2, 2]
-    - [1, 1, 4]
-    - [2, 2, 2]
-    - [3, 3]
-    - [6]
 
   minimum_speed_mps: 1.0
   maximum_speed_mps: 1.6
