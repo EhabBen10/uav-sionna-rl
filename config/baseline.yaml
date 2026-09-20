@@ -64,6 +64,7 @@ training:
   replay_memory_size: 10000
   batch_size: 64
   target_sync_rate: 100
+  validation_scenarios_per_configuration: 5
 
 mobility_generation:
   scenarios_per_split:

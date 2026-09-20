@@ -36,6 +36,17 @@ def main() -> None:
     training_config = settings.training
 
     scene_path = settings.path(scene_config["path"])
+    validation_scenarios_per_configuration = training_config.get(
+        "validation_scenarios_per_configuration", 2
+    )
+    if (
+        type(validation_scenarios_per_configuration) is not int
+        or validation_scenarios_per_configuration < 1
+    ):
+        raise ValueError(
+            "training.validation_scenarios_per_configuration "
+            "must be a positive integer."
+        )
     building_bounds_path = settings.path(
         scene_config["building_bounds_path"]
     )
@@ -193,13 +204,13 @@ def main() -> None:
         ].copy()
         validation_rng.shuffle(scenario_ids)
 
-        if len(scenario_ids) < 2:
+        if len(scenario_ids) < validation_scenarios_per_configuration:
             raise ValueError(
                 f"Validation configuration {group_configuration} "
                 "contains fewer than two scenarios."
             )
 
-        for scenario_id in scenario_ids[:2]:
+        for scenario_id in scenario_ids[:validation_scenarios_per_configuration]:
             selected_validation_scenario_ids.append(scenario_id)
             validation_subset_rows.append({
                 "scenario_id": scenario_id,

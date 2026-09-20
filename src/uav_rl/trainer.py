@@ -132,7 +132,8 @@ class DQNTrainer:
 
         return training_results
 
-    def evaluate(self, env: UAVPositioningEnv, scenario_id: str,) -> dict:
+    def evaluate(self, env: UAVPositioningEnv, scenario_id: str,
+                 action_selector: Callable[[UAVPositioningEnv, np.ndarray], int] | None  = None) -> dict:
         state, info = env.reset(
             seed=self.seed,
             options={"scenario_id": scenario_id},
@@ -229,8 +230,12 @@ class DQNTrainer:
         # Initial positions, before any action or service measurement.
         record_step(info)
 
-        was_training = self.agent.policy_dqn.training
-        self.agent.policy_dqn.eval()
+        using_dqn = action_selector is None
+
+        was_training = None
+        if using_dqn:
+            was_training = self.agent.policy_dqn.training
+            self.agent.policy_dqn.eval()
 
         try:
             done = False
@@ -238,10 +243,13 @@ class DQNTrainer:
             while not done:
                 started = perf_counter()
 
-                action, _ = self.agent.select_action(
-                    state,
-                    training=False,
-                )
+                if using_dqn:
+                    action, _ = self.agent.select_action(
+                        state,
+                        training=False,
+                    )
+                else:
+                    action = action_selector(env,state)
 
                 decision_time_ms = (
                     perf_counter() - started
@@ -273,7 +281,8 @@ class DQNTrainer:
                 state = next_state
 
         finally:
-            self.agent.policy_dqn.train(was_training)
+            if using_dqn:
+                self.agent.policy_dqn.train(was_training)
 
         # Exclude timestep 0 from service and decision-time statistics.
         measured_rows = uav_rows[1:]
