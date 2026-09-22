@@ -178,6 +178,7 @@ class UAVPositioningEnv(gym.Env):
         return info
 
     def reset(self,seed=None, options=None,):
+        """Reset positions, optionally measuring service before the first action."""
         super().reset(seed=seed)
         options = options or {}
 
@@ -197,7 +198,24 @@ class UAVPositioningEnv(gym.Env):
         )
         self.uav_scene.reset_uav()
 
-        return self._get_obs(), self._get_info()
+        # Evaluation can log t=0 without moving the UAV/users or advancing time.
+        # Training resets skip this extra channel evaluation by default.
+        metrics = (
+            self.channel.evaluate()
+            if options.get("measure_initial_service", False)
+            else None
+        )
+        return self._get_obs(), self._get_info(metrics=metrics)
+
+    def get_action_mask(self) -> np.ndarray:
+        """Check candidate positions without moving the UAV or ray tracing."""
+        position = np.asarray(self.uav_scene.get_uav_position(), dtype=np.float32)
+        return np.array([
+            self.uav_scene.is_valid_uav_position(
+                position + self.movement_step * direction
+            )
+            for direction in self.ACTION_DIRECTIONS
+        ], dtype=bool)
 
     def _apply_action(self, action: int) -> bool:
         direction = self.ACTION_DIRECTIONS[action]

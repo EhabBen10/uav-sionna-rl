@@ -1,4 +1,8 @@
 from pathlib import Path
+import argparse
+import hashlib
+import io
+import json
 import sys
 import numpy as np
 import torch
@@ -20,7 +24,12 @@ from uav_rl.configuration import ProjectConfig
 
 from pilot_movement import choose_greedy_action, make_environment
 
-METHOD = "stationary"  # Change to "greedy" for the other baseline.
+METHOD = "greedy"  # "stationary", "greedy", or "dqn"; --method overrides this.
+DQN_CHECKPOINT = (
+    PROJECT_ROOT / "outputs" / "demand_300s_seed41" / "dqn"
+    / "500ep_1config" / "checkpoint_episode_0500.pt"
+)
+
 def stationary_action(env, state):
     return 0
 
@@ -32,17 +41,52 @@ def greedy_action(env, state):
     )
     return action
 
+def get_test_output(settings, method):
+    test_root = settings.experiment_directory / "test_set"
+
+    if method in ("greedy", "stationary"):
+        return test_root / "baselines", method
+    elif method == "dqn":
+        return test_root, settings.experiment_id
+    else:
+        raise ValueError(f"Unknown method: {method}")
+
+
 
 def main() -> None:
-    settings = ProjectConfig()
+    parser = argparse.ArgumentParser(
+        description="Evaluate stationary, greedy, or a saved DQN on the test scenarios."
+    )
+    parser.add_argument("--method", choices=["stationary", "greedy", "dqn"], default=METHOD)
+    parser.add_argument("--checkpoint", type=Path, default=DQN_CHECKPOINT)
+    args = parser.parse_args()
+    method = args.method
+
+    checkpoint = None
+    checkpoint_bytes = None
+    checkpoint_path = args.checkpoint.expanduser().resolve()
+    if method == "dqn":
+        # Read once so a concurrently updated best checkpoint cannot change this run.
+        checkpoint_bytes = checkpoint_path.read_bytes()
+        checkpoint = torch.load(
+            io.BytesIO(checkpoint_bytes), map_location="cpu", weights_only=True,
+        )
+        settings = ProjectConfig(checkpoint_path.parent / "config.yaml")
+        print(
+            f"DQN checkpoint: {checkpoint_path}\n"
+            f"Training episode: {checkpoint.get('training_episode', 'unknown')} | "
+            f"Validation satisfaction: {checkpoint.get('validation_mean_satisfaction', 'unknown')}",
+            flush=True,
+        )
+    else:
+        settings = ProjectConfig()
 
     selectors = {
         "stationary": stationary_action,
         "greedy": greedy_action,
+        # None uses DQNTrainer's policy evaluation path (training=False).
+        "dqn": None,
     }
-
-    if METHOD not in selectors:
-        raise ValueError("METHOD must be 'stationary' or 'greedy'.")
 
     random.seed(settings.seed)
     np.random.seed(settings.seed)
@@ -62,25 +106,52 @@ def main() -> None:
 
     scenario_ids = list(test_dataset.scenario_ids)
 
-    # Separate output directories for the two methods.
+    output_root, run_name = get_test_output(settings, method)
     experiment = ExperimentManager(
-        output_root=(
-            settings.experiment_directory
-            / "baselines"
-            / settings.experiment_id
-        ),
-        run_name=f"{METHOD}_test",
+        output_root=output_root,
+        run_name=run_name,
     )
     experiment.create_run_directory()
     experiment.save_config(settings.raw)
+    if checkpoint is not None:
+        provenance = {
+            "source_checkpoint": str(checkpoint_path),
+            "sha256": hashlib.sha256(checkpoint_bytes).hexdigest(),
+            "training_episode": checkpoint.get("training_episode"),
+            "total_training_steps": checkpoint.get("total_training_steps"),
+            "validation_mean_satisfaction": checkpoint.get("validation_mean_satisfaction"),
+            "exploration_enabled": False,
+            "action_masking": settings.training.get("action_masking", False),
+        }
+        (experiment.run_directory / "checkpoint_metadata.json").write_text(
+            json.dumps(provenance, indent=2) + "\n", encoding="utf-8",
+        )
 
     # Reuse the existing scene/channel/environment construction.
     test_env = make_environment(settings, test_dataset)
 
+    agent = None
+    if checkpoint is not None:
+        training = settings.training
+        agent = DQNAgent(
+            observation_size=test_env.observation_space.shape[0],
+            num_actions=test_env.action_space.n,
+            learning_rate=training["learning_rate"],
+            discount_factor=training["discount_factor"],
+            epsilon_start=training["epsilon_start"],
+            epsilon_min=training["epsilon_min"],
+            epsilon_decay=training["epsilon_decay"],
+            replay_memory_size=training["replay_memory_size"],
+            mini_batch_size=training["batch_size"],
+            target_sync_rate=training["target_sync_rate"],
+        )
+        agent.load_checkpoint_state(checkpoint)
+
     trainer = DQNTrainer(
         env=test_env,
-        agent=None,
+        agent=agent,
         num_episodes=len(scenario_ids),
+        action_masking=settings.training.get("action_masking", False),
         seed=settings.seed,
     )
 
@@ -91,7 +162,7 @@ def main() -> None:
         scenario_ids, start=1
     ):
         print(
-            f"Evaluating {METHOD}: "
+            f"Evaluating {method}: "
             f"{evaluation_episode}/{len(scenario_ids)} | "
             f"{scenario_id}",
             flush=True,
@@ -100,11 +171,11 @@ def main() -> None:
         result = trainer.evaluate(
             env=test_env,
             scenario_id=scenario_id,
-            action_selector=selectors[METHOD],
+            action_selector=selectors[method],
         )
 
         metadata = {
-            "controller": METHOD,
+            "controller": method,
             "split": "test",
             "evaluation_episode": evaluation_episode,
         }
@@ -155,7 +226,7 @@ def main() -> None:
         )
 
     overall = {
-        "controller": METHOD,
+        "controller": method,
         "split": "test",
         "scenario_count": len(scenario_summaries),
     }
@@ -186,7 +257,6 @@ def main() -> None:
     )
 
     print(f"\nResults saved to: {experiment.run_directory}")
-    
+
 if __name__ == "__main__":
     main()
-

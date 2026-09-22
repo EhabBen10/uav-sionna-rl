@@ -24,6 +24,7 @@ class DQNTrainer:
         agent: DQNAgent,
         num_episodes: int,
         seed: int = 41,
+        action_masking: bool = False,
     ) -> None:
         if num_episodes <= 0:
             raise ValueError("num_episodes must be greater than zero.")
@@ -32,6 +33,7 @@ class DQNTrainer:
         self.agent = agent
         self.num_episodes = num_episodes
         self.seed = seed
+        self.action_masking = action_masking
 
         self._set_seed()
 
@@ -84,6 +86,7 @@ class DQNTrainer:
                 action, _ = self.agent.select_action(
                     state,
                     training=True,
+                    action_mask=self.env.get_action_mask() if self.action_masking else None,
                 )
 
                 next_state, reward, terminated, truncated, info = (
@@ -97,6 +100,7 @@ class DQNTrainer:
                     reward,
                     next_state,
                     done,
+                    next_action_mask=self.env.get_action_mask() if self.action_masking else None,
                 )
                 loss = self.agent.optimize()
                 # Preserve the existing update-based exponential decay.
@@ -136,7 +140,7 @@ class DQNTrainer:
                  action_selector: Callable[[UAVPositioningEnv, np.ndarray], int] | None  = None) -> dict:
         state, info = env.reset(
             seed=self.seed,
-            options={"scenario_id": scenario_id},
+            options={"scenario_id": scenario_id, "measure_initial_service": True},
         )
 
         movers = env.scenarios.scenarios[scenario_id]
@@ -227,7 +231,8 @@ class DQNTrainer:
                     ),
                 })
 
-        # Initial positions, before any action or service measurement.
+        # Initial positions and service at t=0, before any action.
+        # No action, reward, or decision time belongs to this measurement.
         record_step(info)
 
         using_dqn = action_selector is None
@@ -247,6 +252,7 @@ class DQNTrainer:
                     action, _ = self.agent.select_action(
                         state,
                         training=False,
+                        action_mask=env.get_action_mask() if self.action_masking else None,
                     )
                 else:
                     action = action_selector(env,state)

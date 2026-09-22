@@ -149,6 +149,7 @@ def main() -> None:
         env=env,
         agent=agent,
         num_episodes=training_config["episodes"],
+        action_masking=training_config.get("action_masking", False),
         seed=settings.seed,
     )
 

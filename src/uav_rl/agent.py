@@ -61,10 +61,20 @@ class DQNAgent:
 
         self.step_count = 0
 
-    def select_action(self,state: np.ndarray,training: bool = True,) -> tuple[int, bool]:
+    def _checked_mask(self, action_mask) -> np.ndarray:
+        if action_mask is None:
+            return np.ones(self.num_actions, dtype=bool)
+        mask = np.asarray(action_mask, dtype=bool)
+        if mask.shape != (self.num_actions,) or not mask.any():
+            raise ValueError("Action mask must contain one entry per action and allow at least one action.")
+        return mask.copy()
+
+    def select_action(self, state: np.ndarray, training: bool = True,
+                      action_mask=None) -> tuple[int, bool]:
+        mask = self._checked_mask(action_mask)
 
         if training and random.random() < self.epsilon:
-            action = random.randrange(self.num_actions)
+            action = int(random.choice(np.flatnonzero(mask)))
             return action, True
 
         state_tensor = torch.tensor(
@@ -75,6 +85,7 @@ class DQNAgent:
         with torch.no_grad():
             q_values = self.policy_dqn(state_tensor)
 
+        q_values = q_values.masked_fill(~torch.as_tensor(mask), -torch.inf)
         action = int(q_values.argmax(dim=1).item())
 
         return action, False
@@ -86,6 +97,7 @@ class DQNAgent:
         reward: float,
         next_state: np.ndarray,
         done: bool,
+        next_action_mask=None,
     ) -> None:
         self.replay_memory.append(
             (
@@ -94,6 +106,7 @@ class DQNAgent:
                 reward,
                 next_state,
                 done,
+                self._checked_mask(next_action_mask),
             )
         )
 
@@ -103,7 +116,7 @@ class DQNAgent:
 
         mini_batch = self.replay_memory.sample(self.mini_batch_size)
 
-        (states, actions, rewards, next_states, dones,) = zip(*mini_batch)
+        (states, actions, rewards, next_states, dones, next_masks) = zip(*mini_batch)
 
         states = torch.tensor(np.array(states),dtype=torch.float32,)
         actions = torch.tensor(actions, dtype=torch.int64,)
@@ -125,6 +138,7 @@ class DQNAgent:
         with torch.no_grad():
             next_q = (
                 self.target_dqn(next_states)
+                .masked_fill(~torch.as_tensor(np.array(next_masks)), -torch.inf)
                 .max(dim=1)
                 .values
             )
