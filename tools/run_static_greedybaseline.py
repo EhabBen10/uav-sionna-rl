@@ -144,6 +144,7 @@ def main() -> None:
             replay_memory_size=training["replay_memory_size"],
             mini_batch_size=training["batch_size"],
             target_sync_rate=training["target_sync_rate"],
+            hidden_layers=training.get("hidden_layers", 1),
         )
         agent.load_checkpoint_state(checkpoint)
 

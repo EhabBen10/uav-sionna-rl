@@ -143,6 +143,7 @@ def main() -> None:
         replay_memory_size=training_config["replay_memory_size"],
         mini_batch_size=training_config["batch_size"],
         target_sync_rate=training_config["target_sync_rate"],
+        hidden_layers=training_config.get("hidden_layers", 1),
     )
 
     trainer = DQNTrainer(

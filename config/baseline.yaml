@@ -52,9 +52,10 @@ experiment:
   name: demand_300s_seed41
   output_root: outputs
   seed: 41
-  id: 500ep_1config_masked
+  id: 500ep_2layers_masked
 
 training:
+  hidden_layers: 2  # 22 -> 256 -> 256 -> 7; use 1 for the original network.
   action_masking: true  # Exclude movements that violate the existing geometry rules.
   episodes: 500
   learning_rate: 0.001

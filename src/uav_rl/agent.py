@@ -25,7 +25,8 @@ class DQNAgent:
         epsilon_decay: float,
         replay_memory_size: int,
         mini_batch_size: int,
-        target_sync_rate: int) -> None:
+        target_sync_rate: int,
+        hidden_layers: int = 1) -> None:
 
         self.observation_size = observation_size
         self.num_actions = num_actions
@@ -41,8 +42,8 @@ class DQNAgent:
 
         self.epsilon = epsilon_start
 
-        self.policy_dqn = DQN(self.observation_size, self.num_actions,)
-        self.target_dqn = DQN(self.observation_size, self.num_actions,)
+        self.policy_dqn = DQN(self.observation_size, self.num_actions, hidden_layers=hidden_layers)
+        self.target_dqn = DQN(self.observation_size, self.num_actions, hidden_layers=hidden_layers)
 
         # Start both networks with the same weights.
         self.target_dqn.load_state_dict(self.policy_dqn.state_dict())
