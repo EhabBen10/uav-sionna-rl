@@ -261,8 +261,8 @@ class UAVPositioningEnv(gym.Env):
         self.current_step += 1
 
         # Fixed-duration episode. Users stop at their destinations.
-        terminated = False
-        truncated = self.current_step >= self.max_steps
+        terminated = self.current_step >= self.max_steps
+        truncated = False
 
         observation = self._get_obs()
         info = self._get_info(

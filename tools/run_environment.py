@@ -152,6 +152,7 @@ def main() -> None:
         num_episodes=training_config["episodes"],
         action_masking=training_config.get("action_masking", False),
         seed=settings.seed,
+        replay_warmup_size=training_config["replay_warmup"]
     )
 
     experiment = ExperimentManager(

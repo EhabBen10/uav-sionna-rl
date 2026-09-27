@@ -25,6 +25,7 @@ class DQNTrainer:
         num_episodes: int,
         seed: int = 41,
         action_masking: bool = False,
+        replay_warmup_size=5000,
     ) -> None:
         if num_episodes <= 0:
             raise ValueError("num_episodes must be greater than zero.")
@@ -34,6 +35,7 @@ class DQNTrainer:
         self.num_episodes = num_episodes
         self.seed = seed
         self.action_masking = action_masking
+        self.replay_warmup_size = replay_warmup_size
 
         self._set_seed()
 
@@ -102,11 +104,12 @@ class DQNTrainer:
                     done,
                     next_action_mask=self.env.get_action_mask() if self.action_masking else None,
                 )
-                loss = self.agent.optimize()
-                # Preserve the existing update-based exponential decay.
-                if loss is not None:
-                    self.agent.decay_epsilon()
-                    self.agent.update_target_network()
+                if len(self.agent.replay_memory) >= self.replay_warmup_size:
+                    loss = self.agent.optimize()
+                    # Preserve the existing update-based exponential decay.
+                    if loss is not None:
+                        self.agent.decay_epsilon()
+                        self.agent.update_target_network()
 
                 episode_reward += float(reward)
                 satisfaction_sum += float(np.mean(info["satisfaction"]))
@@ -129,7 +132,8 @@ class DQNTrainer:
                 f"Episode {episode}/{self.num_episodes} | "
                 f"scenario={scenario_id} | "
                 f"configuration={group_configuration} | "
-                f"training_steps={total_training_steps} | "
+                f"replay={len(self.agent.replay_memory)} | "
+                f"epsilon={self.agent.epsilon:.3f} | "
                 f"reward={episode_metrics['total_reward']:.2f} | "
                 f"satisfaction={episode_metrics['mean_satisfaction']:.3f}"
             )
