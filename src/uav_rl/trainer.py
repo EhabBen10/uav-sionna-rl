@@ -63,6 +63,7 @@ class DQNTrainer:
         scenario_ids = scenario_ids[:self.num_episodes]
 
         for episode, scenario_id in enumerate(scenario_ids, start=1):
+            self.agent.reset_diagnostics()
             movers = self.env.scenarios.scenarios[scenario_id]
 
             group_sizes = sorted(

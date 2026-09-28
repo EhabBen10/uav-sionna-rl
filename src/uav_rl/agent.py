@@ -41,6 +41,7 @@ class DQNAgent:
 
 
         self.epsilon = epsilon_start
+        self.reset_diagnostics()
 
         self.policy_dqn = DQN(self.observation_size, self.num_actions, hidden_layers=hidden_layers)
         self.target_dqn = DQN(self.observation_size, self.num_actions, hidden_layers=hidden_layers)
@@ -150,6 +151,19 @@ class DQNAgent:
                 * self.discount_factor
                 * next_q
             )
+            absolute_td_error = (current_q - target_q).abs()
+            terminal_mask = dones.bool()
+
+            d = self._diagnostics
+            d["sample_count"] += current_q.numel()
+            d["q_sum"] += current_q.sum().item()
+            d["target_sum"] += target_q.sum().item()
+            d["td_error_sum"] += absolute_td_error.sum().item()
+
+            d["terminal_sample_count"] += terminal_mask.sum().item()
+            d["terminal_td_error_sum"] += (
+                absolute_td_error[terminal_mask].sum().item()
+            )
 
         loss = self.loss_fn(
             current_q,
@@ -212,3 +226,28 @@ class DQNAgent:
 
         return q_values.squeeze(0).numpy()
 
+    def reset_diagnostics(self):
+        self._diagnostics = {
+            "sample_count": 0,
+            "q_sum": 0.0,
+            "target_sum": 0.0,
+            "td_error_sum": 0.0,
+            "terminal_sample_count": 0,
+            "terminal_td_error_sum": 0.0,
+        }
+
+    def get_diagnostics(self):
+        d = self._diagnostics
+        n = d["sample_count"]
+        terminal_n = d["terminal_sample_count"]
+
+        return {
+            "q_mean": d["q_sum"] / n if n else None,
+            "target_mean": d["target_sum"] / n if n else None,
+            "td_error_mean": d["td_error_sum"] / n if n else None,
+            "terminal_sample_count": terminal_n,
+            "terminal_td_error_mean": (
+                d["terminal_td_error_sum"] / terminal_n
+                if terminal_n else None
+            ),
+        }

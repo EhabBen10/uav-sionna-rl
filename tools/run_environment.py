@@ -243,6 +243,13 @@ def main() -> None:
 
         # Save every training episode immediately.
         experiment.append_training_metrics(training_metrics)
+        experiment.append_csv_rows(
+        "training_diagnostics.csv",
+        [{
+            "episode": training_metrics["episode"],
+            **agent.get_diagnostics(),
+        }],
+)
 
         episode = training_metrics["episode"]
 
