@@ -51,18 +51,23 @@ class DQNTrainer:
         total_training_steps = 0
         scenario_ids = list(self.env.scenarios.scenario_ids)
 
-        if self.num_episodes > len(scenario_ids):
-            raise ValueError(
-                "num_episodes cannot exceed the number of available "
-                f"training scenarios: {len(scenario_ids)}."
-            )
+        if not scenario_ids:
+            raise ValueError("No training scenarios are available.")
 
-        # Use a separate random generator for reproducible scenario ordering.
+        # Separate RNG keeps scenario ordering reproducible.
         scenario_rng = random.Random(self.seed)
-        scenario_rng.shuffle(scenario_ids)
-        scenario_ids = scenario_ids[:self.num_episodes]
+        episode_scenarios = []
 
-        for episode, scenario_id in enumerate(scenario_ids, start=1):
+        while len(episode_scenarios) < self.num_episodes:
+            pass_scenario_ids = scenario_ids.copy()
+            scenario_rng.shuffle(pass_scenario_ids)
+
+            remaining = self.num_episodes - len(episode_scenarios)
+            episode_scenarios.extend(pass_scenario_ids[:remaining])
+
+        for episode, scenario_id in enumerate(
+            episode_scenarios, start=1
+        ):
             self.agent.reset_diagnostics()
             movers = self.env.scenarios.scenarios[scenario_id]
 
