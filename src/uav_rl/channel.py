@@ -92,7 +92,7 @@ class SionnaChannel:
             self.subcarrier_spacing_hz,
         )
 
-        self.path_solver = PathSolver()
+        self.path_solver = PathSolver(deterministic=True)
         self.last_paths = None
 
     def evaluate(self) -> list[LinkMetrics]:

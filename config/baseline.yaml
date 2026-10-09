@@ -52,22 +52,23 @@ experiment:
   name: demand_300s_seed41
   output_root: outputs
   seed: 41
-  id: 2500ep_2layers_masked_withwarmup5k_rm50k
+  id: 500ep_2layers_masked_ddqn_lr0001_rm50k
 
 training:
   hidden_layers: 2  # 22 -> 256 -> 256 -> 7; use 1 for the original network.
   action_masking: true  # Exclude movements that violate the existing geometry rules.
-  episodes: 2500
-  learning_rate: 0.0003
+  episodes: 500
+  double_dqn: true
+  learning_rate: 0.0001
   discount_factor: 0.99
   epsilon_start: 1.0
   epsilon_min: 0.05
-  epsilon_decay: 0.99999
+  epsilon_decay: 0.99997146
   replay_memory_size: 50000
   batch_size: 64
   target_sync_rate: 100
   validation_scenarios_per_configuration: 50
-  replay_warmup: 5000
+  replay_warmup: 0
 
 mobility_generation:
   scenarios_per_split:

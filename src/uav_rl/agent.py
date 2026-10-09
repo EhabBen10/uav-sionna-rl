@@ -26,7 +26,8 @@ class DQNAgent:
         replay_memory_size: int,
         mini_batch_size: int,
         target_sync_rate: int,
-        hidden_layers: int = 1) -> None:
+        hidden_layers: int = 1,
+        double_dqn: bool = False,) -> None:
 
         self.observation_size = observation_size
         self.num_actions = num_actions
@@ -38,7 +39,7 @@ class DQNAgent:
         self.replay_memory_size = replay_memory_size
         self.mini_batch_size = mini_batch_size
         self.target_sync_rate = target_sync_rate
-
+        self.double_dqn = double_dqn
 
         self.epsilon = epsilon_start
         self.reset_diagnostics()
@@ -138,13 +139,36 @@ class DQNAgent:
 
         # Best estimated future Q-value from the target network.
         with torch.no_grad():
-            next_q = (
-                self.target_dqn(next_states)
-                .masked_fill(~torch.as_tensor(np.array(next_masks)), -torch.inf)
-                .max(dim=1)
-                .values
+            next_masks_tensor = torch.as_tensor(
+                np.array(next_masks),
+                dtype=torch.bool,
+                device=next_states.device,
             )
 
+            next_target_values = self.target_dqn(next_states)
+            if self.double_dqn:
+                # Online network selects the best VALID next action.
+                next_actions = (
+                    self.policy_dqn(next_states)
+                    .masked_fill(~next_masks_tensor, -torch.inf)
+                    .argmax(dim=1, keepdim=True)
+                )
+
+                # Target network evaluates that selected action.
+                next_q = (
+                    next_target_values
+                    .gather(dim=1, index=next_actions)
+                    .squeeze(1)
+                )
+            else:
+                # Original DQN calculation.
+                next_q = (
+                    next_target_values
+                    .masked_fill(~next_masks_tensor, -torch.inf)
+                    .max(dim=1)
+                    .values
+                )
+                
             target_q = (
                 rewards
                 + (1.0 - dones)

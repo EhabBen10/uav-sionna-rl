@@ -144,6 +144,7 @@ def main() -> None:
         mini_batch_size=training_config["batch_size"],
         target_sync_rate=training_config["target_sync_rate"],
         hidden_layers=training_config.get("hidden_layers", 1),
+        double_dqn=training_config.get("double_dqn", False)
     )
 
     trainer = DQNTrainer(
