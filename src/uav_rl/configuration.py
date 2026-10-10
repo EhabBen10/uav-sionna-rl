@@ -1,4 +1,5 @@
 from pathlib import Path
+import math
 
 import yaml
 
@@ -38,6 +39,7 @@ class ProjectConfig:
         )
 
         self.maximum_steps = self._calculate_steps()
+        self.future_position_horizons_s = self._future_position_horizons()
 
         self.number_of_users = int(
             self.mobility["number_of_users"]
@@ -50,6 +52,26 @@ class ProjectConfig:
         )
         self.mobility_generation = self.raw["mobility_generation"]
         self._validate()
+
+    def _future_position_horizons(self) -> tuple[float, ...]:
+        # Missing settings keep older saved runs compatible (22 inputs for six users).
+        options = self.raw.get("future_positions", {})
+        if not isinstance(options, dict):
+            raise ValueError("future_positions must be a mapping.")
+        enabled = options.get("enabled", False)
+        if type(enabled) is not bool:
+            raise ValueError("future_positions.enabled must be true or false.")
+        horizons = options.get("horizons_s", [])
+        if not isinstance(horizons, list) or any(
+            type(value) not in (int, float)
+            or not math.isfinite(value)
+            or value <= 0
+            for value in horizons
+        ):
+            raise ValueError("future_positions.horizons_s must be a list of finite positive seconds.")
+        if enabled and not horizons:
+            raise ValueError("Enable future_positions with at least one horizon in horizons_s.")
+        return tuple(float(value) for value in horizons) if enabled else ()
 
     def _calculate_steps(self) -> int:
         if self.duration_s <= 0 or self.time_step_s <= 0:

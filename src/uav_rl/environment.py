@@ -30,6 +30,7 @@ class UAVPositioningEnv(gym.Env):
                 time_step_s: float = 1.0,
                 demand_minimum_mbps: float = 22.62,
                 demand_maximum_mbps: float = 42.57,
+                future_position_horizons_s: tuple[float, ...] = (),
                  ) -> None:
         super().__init__()
         self.uav_scene = uav_scene
@@ -63,8 +64,13 @@ class UAVPositioningEnv(gym.Env):
 
         self.current_step = 0
 
-        # Observation: UAV xyz, user xy pairs, user demands, time.
-        observation_size = 4 + 3 * self.num_users  # 22 for six users
+        self.future_position_horizons_s = tuple(float(h) for h in future_position_horizons_s)
+        if any(not np.isfinite(h) or h <= 0 for h in self.future_position_horizons_s):
+            raise ValueError("Future position horizons must be finite positive seconds.")
+
+        # Observation: UAV xyz, user xy pairs, user demands, time,
+        # then user xy pairs for each future horizon (in configured order).
+        observation_size = 4 + 3 * self.num_users + 2 * self.num_users * len(self.future_position_horizons_s)
 
         self.scene_bounds = self.uav_scene.get_scene_bounds()
         # Define what the agent can observe
@@ -136,6 +142,22 @@ class UAVPositioningEnv(gym.Env):
                 np.asarray([time_normalized], dtype=np.float32,),
             ]
         ).astype(np.float32)
+
+        if self.future_position_horizons_s:
+            future_xy = np.stack([
+                self.mobility_manager.positions_after(horizon_s)[:, :2]
+                for horizon_s in self.future_position_horizons_s
+            ])
+            # Same scene-bound normalization as current user positions.
+            future_xy[:, :, 0] = self._normalize_value(
+                future_xy[:, :, 0], bounds["x_min"], bounds["x_max"]
+            )
+            future_xy[:, :, 1] = self._normalize_value(
+                future_xy[:, :, 1], bounds["y_min"], bounds["y_max"]
+            )
+            observation = np.concatenate(
+                [observation, future_xy.ravel()]
+            ).astype(np.float32)
 
         if not self.observation_space.contains(observation):
             raise ValueError(

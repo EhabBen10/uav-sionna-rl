@@ -118,6 +118,7 @@ def main() -> None:
         time_step_s=settings.time_step_s,
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
+        future_position_horizons_s=settings.future_position_horizons_s,
     )
 
     # Training environment
@@ -130,6 +131,13 @@ def main() -> None:
         time_step_s=settings.time_step_s,
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
+        future_position_horizons_s=settings.future_position_horizons_s,
+    )
+
+    print(
+        f"Observation size: {env.observation_space.shape[0]} | "
+        f"Future position horizons (s): {settings.future_position_horizons_s or 'off'}",
+        flush=True,
     )
 
     agent = DQNAgent(

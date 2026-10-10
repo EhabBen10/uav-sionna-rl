@@ -118,6 +118,7 @@ def make_environment(settings: ProjectConfig, dataset: ScenarioDataset) -> UAVPo
         time_step_s=settings.time_step_s,
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
+        future_position_horizons_s=settings.future_position_horizons_s,
     )
 
 def metrics_from_service(scenario_id: str,controller: str, step: int, user_id: int, service_mbps: float, demand_mbps: float, action: int,) -> dict:

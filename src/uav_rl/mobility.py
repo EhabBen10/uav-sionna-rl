@@ -321,6 +321,19 @@ class UserMover:
             for offset_m in self.member_offsets_m
         ])
 
+    def positions_after(self, time_ahead_s: float) -> np.ndarray:
+        """Read exact future positions without advancing the route follower."""
+        time_ahead_s = float(time_ahead_s)
+        if not np.isfinite(time_ahead_s) or time_ahead_s < 0:
+            raise ValueError("Lookahead seconds must be finite and nonnegative.")
+        future_distance_m = (
+            self.distance_along_path_m + self.speed_mps * time_ahead_s
+        )
+        return np.vstack([
+            self.route_follower.position_at(future_distance_m + offset_m)
+            for offset_m in self.member_offsets_m
+        ])
+
     @property
     def distance_along_path_m(self) -> float:
         return self.route_follower.distance_along_path_m
@@ -381,6 +394,12 @@ class MobilityManager:
         return np.vstack(
             [mover.positions for mover in self.user_movers]
         )
+
+    def positions_after(self, time_ahead_s: float) -> np.ndarray:
+        """Read future positions in the same stable user order as positions."""
+        return np.vstack([
+            mover.positions_after(time_ahead_s) for mover in self.user_movers
+        ])
 
     @property
     def all_finished(self) -> bool:
