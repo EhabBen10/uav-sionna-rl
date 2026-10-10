@@ -17,12 +17,12 @@ simulation:
 
 # Oracle experiment: exact future xy from each scenario's existing routes.
 future_positions:
-  enabled: true  # Retrain with true to include the extra inputs.
+  enabled: false  # Retrain with true to include the extra inputs.
   horizons_s: [5.0, 10.0, 20.0]  # Seconds ahead, not simulation steps.
 
 mobility:
   routes_path: scenes/aarhustrojborg/mobility_routes.csv
-  scenarios_root: scenes/aarhustrojborg/mobility_scenarios/mobility_scenarios_1500
+  scenarios_root: scenes/aarhustrojborg/mobility_scenarios
   number_of_users: 6
 
 demand:
@@ -77,7 +77,7 @@ training:
 
 mobility_generation:
   scenarios_per_split:
-    train: 1500
+    train: 500
     validation: 50
     test: 50
 
