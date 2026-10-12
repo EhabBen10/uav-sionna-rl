@@ -15,20 +15,116 @@ from uav_rl.scenarios import ScenarioDataset
 
 from pilot_movement import choose_greedy_action, make_environment
 
-def collect_greedy_demonstrations(env, seed):
-    rows = {
-        "states": [],
-        "actions": [],
-        "rewards": [],
-        "next_states": [],
-        "dones": [],
-        "masks": [],
-        "next_masks": [],
-        "scenario_ids": [],
+
+DTYPES = {
+    "states": np.float32,
+    "actions": np.int64,
+    "rewards": np.float32,
+    "next_states": np.float32,
+    "dones": bool,
+    "masks": bool,
+    "next_masks": bool,
+    "scenario_ids": str,
+}
+
+
+def rows_to_arrays(rows):
+    return {
+        key: np.asarray(rows[key], dtype=dtype)
+        for key, dtype in DTYPES.items()
     }
+
+
+def save_progress(rows, output_path):
+    temporary_path = output_path.with_suffix(".npz.tmp")
+
+    with temporary_path.open("wb") as file:
+        np.savez_compressed(file, **rows_to_arrays(rows))
+
+    # Replace the previous checkpoint only after writing succeeds.
+    temporary_path.replace(output_path)
+
+    print(
+        f"Saved checkpoint: {len(rows['actions'])} transitions",
+        flush=True,
+    )
+
+
+def collect_greedy_demonstrations(
+    env,
+    seed,
+    output_path,
+    save_every=50,
+):
+    rows = {key: [] for key in DTYPES}
     scenario_ids = list(env.scenarios.scenario_ids)
+    completed = set()
+
+    # Restore previously saved transitions.
+    if output_path.exists():
+        with np.load(output_path, allow_pickle=False) as saved:
+            count = len(saved["actions"])
+
+            for key in DTYPES:
+                if len(saved[key]) != count:
+                    raise ValueError(
+                        f"Inconsistent saved array length: {key}"
+                    )
+
+            expected_state_shape = (
+                count, env.observation_space.shape[0]
+            )
+            expected_mask_shape = (
+                count, env.action_space.n
+            )
+
+            for key in ("states", "next_states"):
+                if saved[key].shape != expected_state_shape:
+                    raise ValueError(
+                        f"Saved {key} has incompatible dimensions."
+                    )
+
+            for key in ("masks", "next_masks"):
+                if saved[key].shape != expected_mask_shape:
+                    raise ValueError(
+                        f"Saved {key} has incompatible dimensions."
+                    )
+
+            saved_ids, counts = np.unique(
+                saved["scenario_ids"],
+                return_counts=True,
+            )
+
+            if np.any(counts != env.max_steps):
+                raise ValueError(
+                    "The saved dataset contains incomplete scenarios."
+                )
+
+            completed = set(saved_ids.tolist())
+
+            if not completed.issubset(set(scenario_ids)):
+                raise ValueError(
+                    "Saved scenarios do not match this training set."
+                )
+
+            rows = {
+                key: list(saved[key].copy())
+                for key in DTYPES
+            }
+
+        print(
+            f"Resuming: {len(completed)} scenarios already saved "
+            f"| transitions={len(rows['actions'])}",
+            flush=True,
+        )
+
+    scenarios_since_save = 0
 
     for index, scenario_id in enumerate(scenario_ids):
+        if scenario_id in completed:
+            continue
+
+        # Keep the original scenario index when resuming.
         state, _ = env.reset(
             seed=seed + index,
             options={"scenario_id": scenario_id},
@@ -36,7 +132,6 @@ def collect_greedy_demonstrations(env, seed):
         done = False
 
         while not done:
-            # save the observation before taking the action.
             saved_state = state.copy()
             mask = env.get_action_mask().copy()
 
@@ -44,6 +139,7 @@ def collect_greedy_demonstrations(env, seed):
                 env,
                 env.user_demands_mbps,
             )
+
             next_state, reward, terminated, truncated, _ = (
                 env.step(action)
             )
@@ -62,30 +158,32 @@ def collect_greedy_demonstrations(env, seed):
 
             state = next_state
 
+        completed.add(scenario_id)
+        scenarios_since_save += 1
+
         print(
-            f"Greedy collection: {index + 1}/{len(scenario_ids)} "
+            f"Greedy collection: {len(completed)}/{len(scenario_ids)} "
             f"| transitions={len(rows['actions'])}",
             flush=True,
         )
-    return {
-        "states": np.asarray(rows["states"], dtype=np.float32),
-        "actions": np.asarray(rows["actions"], dtype=np.int64),
-        "rewards": np.asarray(rows["rewards"], dtype=np.float32),
-        "next_states": np.asarray(
-            rows["next_states"], dtype=np.float32
-        ),
-        "dones": np.asarray(rows["dones"], dtype=bool),
-        "masks": np.asarray(rows["masks"], dtype=bool),
-        "next_masks": np.asarray(rows["next_masks"], dtype=bool),
-        "scenario_ids": np.asarray(rows["scenario_ids"], dtype=str),
-    }
+
+        if (
+            scenarios_since_save >= save_every
+            or len(completed) == len(scenario_ids)
+        ):
+            save_progress(rows, output_path)
+            scenarios_since_save = 0
+
+    return rows_to_arrays(rows)
+
 
 def main() -> None:
     settings = ProjectConfig()
 
-    # keep demonstrations separate from individuale DQN runs.
-    output_directory = (settings.experiment_directory / "pretraining_data")
-
+    output_directory = (
+        settings.experiment_directory / "pretraining_data"
+    )
+    output_directory.mkdir(parents=True, exist_ok=True)
 
     observation_name = (
         "with_future"
@@ -98,14 +196,32 @@ def main() -> None:
     )
     config_path = output_path.with_suffix(".yaml")
 
-    # Do not repeat collection if the completed dataset exists.
-    if output_path.exists():
-        print(
-            f"Dataset already exists:\n{output_path}\n"
-            "Skipping collection.",
-            flush=True,
+    # Save configuration before collection and check it on resume.
+    if config_path.exists():
+        saved_config = yaml.safe_load(
+            config_path.read_text(encoding="utf-8")
         )
-        return
+
+        if saved_config != settings.raw:
+            raise ValueError(
+                "Configuration changed since collection started. "
+                "Restore the original configuration or use "
+                "a new output location."
+            )
+    else:
+        if output_path.exists():
+            raise ValueError(
+                "A dataset exists without its configuration file."
+            )
+
+        config_path.write_text(
+            yaml.safe_dump(
+                settings.raw,
+                sort_keys=False,
+                allow_unicode=True,
+            ),
+            encoding="utf-8",
+        )
 
     random.seed(settings.seed)
     np.random.seed(settings.seed)
@@ -115,13 +231,13 @@ def main() -> None:
         settings.mobility_routes_path
     )
 
-    # Only use training scenarios and their demands.
     dataset = ScenarioDataset(
         csv_path=settings.scenario_csv("train"),
         demands_path=settings.demands_csv("train"),
         network=network,
         expected_users=settings.number_of_users,
     )
+
     if not dataset.scenario_ids:
         raise ValueError("No training scenarios were found.")
 
@@ -130,18 +246,22 @@ def main() -> None:
     expected_count = (
         len(dataset.scenario_ids) * settings.maximum_steps
     )
+
     print(
         f"Training scenarios: {len(dataset.scenario_ids)}\n"
-        f"Steps per scenario: {settings.maximum_steps}\n"
         f"Expected transitions: {expected_count}\n"
         f"Observation size: {env.observation_space.shape[0]}\n"
         f"Output: {output_path}",
         flush=True,
     )
+
     demonstrations = collect_greedy_demonstrations(
         env=env,
         seed=settings.seed,
+        output_path=output_path,
+        save_every=50,
     )
+
     actual_count = len(demonstrations["actions"])
 
     if actual_count != expected_count:
@@ -150,30 +270,10 @@ def main() -> None:
             f"but collected {actual_count}."
         )
 
-    output_directory.mkdir(parents=True, exist_ok=True)
-
-    # Save the settings used to generate these demonstrations.
-    with config_path.open("w", encoding="utf-8") as file:
-        yaml.safe_dump(
-            settings.raw,
-            file,
-            sort_keys=False,
-            allow_unicode=True,
-        )
-
-    # Use a temporary name until the dataset is fully written.
-    temporary_path = output_path.with_suffix(".npz.tmp")
-
-    with temporary_path.open("wb") as file:
-        np.savez_compressed(file, **demonstrations)
-
-    temporary_path.replace(output_path)
-
     print(
-        f"\nSaved {actual_count} transitions.\n"
+        f"\nCollection complete: {actual_count} transitions.\n"
         f"States shape: {demonstrations['states'].shape}\n"
-        f"Dataset: {output_path}\n"
-        f"Configuration: {config_path}",
+        f"Dataset: {output_path}",
         flush=True,
     )
 

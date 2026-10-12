@@ -24,11 +24,12 @@ from uav_rl.configuration import ProjectConfig
 
 from pilot_movement import choose_greedy_action, make_environment
 
-METHOD = "greedy"  # "stationary", "greedy", or "dqn"; --method overrides this.
+METHOD = "dqn"  # "stationary", "greedy", or "dqn"; --method overrides this.
 DQN_CHECKPOINT = (
     PROJECT_ROOT / "outputs" / "demand_300s_seed41" / "dqn"
-    / "500ep_1config" / "checkpoint_episode_0500.pt"
+    / "500ep_2layers_masked_lr0001_rm50k" / "best_checkpoint.pt"
 )
+
 
 def stationary_action(env, state):
     return 0
