@@ -25,6 +25,7 @@ DTYPES = {
     "masks": bool,
     "next_masks": bool,
     "scenario_ids": str,
+    "action_scores": np.float64,
 }
 
 
@@ -84,7 +85,7 @@ def collect_greedy_demonstrations(
                         f"Saved {key} has incompatible dimensions."
                     )
 
-            for key in ("masks", "next_masks"):
+            for key in ("masks", "next_masks", "action_scores"):
                 if saved[key].shape != expected_mask_shape:
                     raise ValueError(
                         f"Saved {key} has incompatible dimensions."
@@ -135,10 +136,15 @@ def collect_greedy_demonstrations(
             saved_state = state.copy()
             mask = env.get_action_mask().copy()
 
-            action, _, _ = choose_greedy_action(
+            action, _, _, action_scores = choose_greedy_action(
                 env,
                 env.user_demands_mbps,
+                return_scores=True
             )
+
+            # Every valid action must have a score; invalid actions must remain NaN.
+            if not np.array_equal(np.isfinite(action_scores), mask):
+                raise RuntimeError("Expert scores do not match the action mask.")
 
             next_state, reward, terminated, truncated, _ = (
                 env.step(action)
@@ -155,6 +161,7 @@ def collect_greedy_demonstrations(
                 env.get_action_mask().copy()
             )
             rows["scenario_ids"].append(str(scenario_id))
+            rows["action_scores"].append(action_scores.copy())
 
             state = next_state
 
@@ -192,7 +199,7 @@ def main() -> None:
     )
 
     output_path = (
-        output_directory / f"greedy_train_{observation_name}.npz"
+       output_directory / f"greedy_train_{observation_name}_all_scores.npz"
     )
     config_path = output_path.with_suffix(".yaml")
 

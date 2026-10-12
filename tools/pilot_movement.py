@@ -43,10 +43,13 @@ def load_demands(path: Path, scenario_id: str, users: int) -> np.ndarray:
 
     return demands
 
-def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray) -> tuple[int, float, int]:
+def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray, *, return_scores=False) -> tuple[int, float, int]:
     """Score feasible actions at currently observed user positions."""
     scene = env.uav_scene
     original = np.asarray(scene.get_uav_position(), dtype=float)
+
+    # Invalid actions remain NaN. Always exclude them using the action mask.
+    action_scores = np.full(len(env.ACTION_DIRECTIONS), np.nan, dtype=np.float64)
 
     best_action = 0
     best_score = -float("inf")
@@ -68,6 +71,13 @@ def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray) -> tuple[i
             service = capacities / env.num_users
             score = float(np.minimum(service / demands, 1.0).mean())
 
+            if not np.isfinite(score):
+                raise RuntimeError(
+                    f"Non-finite score for action {action}: {score}"
+                )
+
+            action_scores[action] = score
+
             #strict comparison keeps action 0 ("stay") to stay if the other action does not gives improvments
             if score > best_score:
                 best_action = action
@@ -76,6 +86,13 @@ def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray) -> tuple[i
         if not scene.move_uav(original.tolist()):
             raise RuntimeError("Could not restore UAV position")
 
+    if evaluations == 0:
+        raise RuntimeError("No feasible actions were evaluated.")
+
+    if return_scores:
+        return best_action, best_score, evaluations, action_scores
+
+    # Existing baseline scripts still receive their original three values.
     return best_action, best_score, evaluations
 
 def make_environment(settings: ProjectConfig, dataset: ScenarioDataset) -> UAVPositioningEnv:
