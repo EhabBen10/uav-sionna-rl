@@ -57,7 +57,7 @@ experiment:
   name: demand_300s_seed41
   output_root: outputs
   seed: 41
-  id: 500ep_2layers_masked_lr0001_rm50k_lookahead
+  id: 500ep_2layers_masked_lr0001_rm50k_greedy0k
 
 training:
   hidden_layers: 2  # 22 -> 256 -> 256 -> 7; use 1 for the original network.
@@ -74,6 +74,10 @@ training:
   target_sync_rate: 100
   validation_scenarios_per_configuration: 50
   replay_warmup: 0
+  greedy_prefill:
+    enabled: true
+    path: outputs/demand_300s_seed41/pretraining_data/greedy_train_no_future_all_scores.npz
+    max_transitions: 50000
 
 mobility_generation:
   scenarios_per_split:
