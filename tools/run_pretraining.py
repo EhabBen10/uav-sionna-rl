@@ -1,6 +1,6 @@
-"""Offline imitation pretraining with a held-out split of whole scenarios.
+"""Offline regression to greedy action scores with held-out whole scenarios.
 
-Copy this file to tools/run_pretraining.py in the project before running it.
+Targets are immediate satisfaction scores, not long-term Q-values.
 No checkpoint is loaded: every invocation starts a fresh model.
 """
 from pathlib import Path
@@ -18,9 +18,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 DEMONSTRATIONS_PATH = (
     PROJECT_ROOT / "outputs" / "demand_300s_seed41"
-    / "pretraining_data" / "greedy_train_no_future.npz"
+    / "pretraining_data" / "greedy_train_no_future_all_scores.npz"
 )
-RUN_NAME = "greedy_pretrain_weighted_ce_lr001_scenario_split_seed41"
+RUN_NAME = "greedy_pretrain_score_mse_lr001_scenario_split_seed41"
 SEED = 41
 EPOCHS = 30
 VALIDATION_FRACTION = 0.10
@@ -50,6 +50,7 @@ def load_demonstrations(
         "masks",
         "next_masks",
         "scenario_ids",
+        "action_scores",
     }
 
     if not required.issubset(data):
@@ -169,6 +170,26 @@ def load_demonstrations(
             "A demonstrated action is invalid."
         )
 
+    scores = data["action_scores"]
+    masks = data["masks"]
+
+    if scores.shape != masks.shape:
+        raise ValueError("Expected one score per action in each state.")
+
+    if not np.isfinite(scores[masks]).all():
+        raise ValueError("Valid actions must have finite scores.")
+
+    if not np.isnan(scores[~masks]).all():
+        raise ValueError("Invalid actions must have NaN scores.")
+
+    if np.any((scores[masks] < 0) | (scores[masks] > 1)):
+        raise ValueError("Satisfaction scores must be between 0 and 1.")
+
+    best_scores = np.where(masks, scores, -np.inf).max(axis=1)
+    selected_scores = scores[np.arange(count), actions]
+    if not np.allclose(selected_scores, best_scores, rtol=0, atol=1e-8):
+        raise ValueError("Demonstrated actions must maximize the valid expert scores.")
+
     saved_ids, counts = np.unique(
         data["scenario_ids"],
         return_counts=True,
@@ -206,25 +227,16 @@ def split_scenarios(data, fraction=VALIDATION_FRACTION, seed=SEED):
     training_ids = np.sort(shuffled_ids[validation_count:])
     validation_rows = np.isin(data["scenario_ids"], validation_ids)
     # Only these arrays are used by imitation training.
-    keys = ("states", "actions", "masks", "scenario_ids")
+    keys = ("states", "actions", "action_scores", "masks", "scenario_ids")
     training = {key: data[key][~validation_rows] for key in keys}
     validation = {key: data[key][validation_rows] for key in keys}
     return training, validation, training_ids, validation_ids
 
 
-def make_class_weights(actions, num_actions):
-    counts = np.bincount(actions, minlength=num_actions)
-    if np.any(counts == 0):
-        raise ValueError(
-            f"Training split is missing actions {np.flatnonzero(counts == 0).tolist()}. "
-            "Review scenario coverage before training."
-        )
-    return torch.tensor(len(actions) / (num_actions * counts), dtype=torch.float32)
-
-
 def make_loader(data, shuffle=False):
     dataset = TensorDataset(
         torch.as_tensor(data["states"], dtype=torch.float32),
+        torch.as_tensor(data["action_scores"], dtype=torch.float32),
         torch.as_tensor(data["actions"], dtype=torch.long),
         torch.as_tensor(data["masks"], dtype=torch.bool),
     )
@@ -237,36 +249,48 @@ def make_loader(data, shuffle=False):
     )
 
 
-def pretrain_one_epoch(agent, loader, class_weights):
+def pretrain_one_epoch(agent, loader):
     agent.policy_dqn.train()
-    total_loss = 0.0
-    total_weight = 0.0
-    for states, actions, masks in loader:
-        logits = agent.policy_dqn(states).masked_fill(~masks, -torch.inf)
-        loss = F.cross_entropy(logits, actions, weight=class_weights)
+    total_squared_error = 0.0
+    total_valid = 0
+    for states, scores, actions, masks in loader:
+        predictions = agent.policy_dqn(states)
+        # Index BEFORE arithmetic: invalid target scores contain NaN.
+        loss = F.mse_loss(predictions[masks], scores[masks])
         if not torch.isfinite(loss).item():
             raise RuntimeError("Non-finite training loss.")
         agent.optimizer.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(agent.policy_dqn.parameters(), 10.0)
         agent.optimizer.step()
-        # Weighted CE divides by the sum of target-class weights, not batch size.
-        batch_weight = class_weights[actions].sum().item()
-        total_loss += loss.item() * batch_weight
-        total_weight += batch_weight
-    return total_loss / total_weight
+        valid_count = masks.sum().item()
+        total_squared_error += loss.item() * valid_count
+        total_valid += valid_count
+    if total_valid == 0:
+        raise ValueError("Cannot train on an empty split.")
+    return total_squared_error / total_valid
 
 
 @torch.no_grad()
 def evaluate_imitation(agent, loader, num_actions):
-    """Unweighted loss, accuracy, and macro recall on the supplied split."""
+    """Score MSE, mean expert score gap, and action agreement diagnostics."""
     agent.policy_dqn.eval()
     confusion = torch.zeros((num_actions, num_actions), dtype=torch.long)
-    total_loss = 0.0
-    for states, actions, masks in loader:
-        logits = agent.policy_dqn(states).masked_fill(~masks, -torch.inf)
-        total_loss += F.cross_entropy(logits, actions, reduction="sum").item()
-        predictions = logits.argmax(dim=1)
+    total_squared_error = 0.0
+    total_valid = 0
+    total_score_gap = 0.0
+    for states, scores, actions, masks in loader:
+        predicted_scores = agent.policy_dqn(states)
+        if not torch.isfinite(predicted_scores[masks]).all().item():
+            raise RuntimeError("Non-finite validation predictions.")
+        total_squared_error += F.mse_loss(
+            predicted_scores[masks], scores[masks], reduction="sum"
+        ).item()
+        total_valid += masks.sum().item()
+        predictions = predicted_scores.masked_fill(~masks, -torch.inf).argmax(dim=1)
+        best_scores = scores.masked_fill(~masks, -torch.inf).max(dim=1).values
+        chosen_scores = scores.gather(1, predictions.unsqueeze(1)).squeeze(1)
+        total_score_gap += (best_scores - chosen_scores).sum().item()
         confusion += torch.bincount(
             actions * num_actions + predictions,
             minlength=num_actions ** 2,
@@ -278,7 +302,8 @@ def evaluate_imitation(agent, loader, num_actions):
     if count == 0:
         raise ValueError("Cannot evaluate an empty split.")
     return {
-        "loss": total_loss / count,
+        "mse": total_squared_error / total_valid,
+        "score_gap": total_score_gap / count,
         "accuracy": confusion.diag().sum().item() / count,
         "balanced_accuracy": recall[present].mean().item(),
         "recall": [float(recall[a]) if present[a] else None for a in range(num_actions)],
@@ -293,7 +318,8 @@ def save_checkpoint(path, checkpoint):
 
 
 def build_checkpoint(agent, epoch, observation_size, num_actions, options, train, validation):
-    # Every saved checkpoint is usable as a DQN initialization.
+    # For DQN fine-tuning, load network weights with a fresh optimizer.
+    # Stored optimizer state belongs to score-regression pretraining.
     agent.target_dqn.load_state_dict(agent.policy_dqn.state_dict())
     checkpoint = agent.get_checkpoint_state()
     checkpoint.update({
@@ -354,13 +380,7 @@ def main():
             raise ValueError(f"{key} contains values outside [-1, 1]; check data generation.")
 
     training, validation, training_ids, validation_ids = split_scenarios(data)
-    class_weights = make_class_weights(training["actions"], num_actions)
     validation_counts = np.bincount(validation["actions"], minlength=num_actions)
-    if np.any(validation_counts == 0):
-        raise ValueError(
-            "Validation split must contain every action for seven-action balanced accuracy. "
-            f"Counts: {validation_counts.tolist()}. Review scenario coverage."
-        )
     training_loader = make_loader(training, shuffle=True)
     training_eval_loader = make_loader(training)
     validation_loader = make_loader(validation)
@@ -390,9 +410,9 @@ def main():
         "demonstrations_path": str(DEMONSTRATIONS_PATH),
         "epochs": EPOCHS,
         "seed": SEED,
-        "objective": "imitation_only",
-        "loss": "weighted_cross_entropy",
-        "class_weights": class_weights.tolist(),
+        "objective": "expert_action_score_regression",
+        "loss": "masked_mse",
+        "targets": "immediate_satisfaction",
         "hidden_layers": HIDDEN_LAYERS,
         "learning_rate": LEARNING_RATE,
         "batch_size": BATCH_SIZE,
@@ -400,7 +420,7 @@ def main():
         "split_unit": "scenario_id",
         "training_scenario_ids": training_ids.tolist(),
         "validation_scenario_ids": validation_ids.tolist(),
-        "checkpoint_selection": "maximum_validation_balanced_accuracy",
+        "checkpoint_selection": "minimum_validation_score_gap_then_mse",
     }
     config = copy.deepcopy(settings.raw)
     config["experiment"].update({"id": RUN_NAME, "seed": SEED})
@@ -420,38 +440,30 @@ def main():
         f"Training: {len(training_ids)} scenarios, {len(training['actions'])} transitions\n"
         f"Validation: {len(validation_ids)} scenarios, {len(validation['actions'])} transitions\n"
         f"Epochs: {EPOCHS} | LR: {LEARNING_RATE} | batch size: {BATCH_SIZE}\n"
-        "Loss: class-weighted cross-entropy (weights from training split only)\n"
-        f"Class weights: {class_weights.tolist()}",
+        "Loss: mean squared error over valid action scores",
         flush=True,
     )
     train_counts = np.bincount(training["actions"], minlength=num_actions)
-    majority_action = int(train_counts.argmax())
     print(f"Training action counts: {train_counts.tolist()}")
     print(f"Validation action counts: {validation_counts.tolist()}")
-    print(
-        f"Always-action-{majority_action} baseline: "
-        f"train accuracy={train_counts[majority_action] / train_counts.sum():.2%}, "
-        f"val accuracy={validation_counts[majority_action] / validation_counts.sum():.2%}, "
-        f"balanced accuracy={1 / num_actions:.2%}",
-        flush=True,
-    )
 
-    best_score = -float("inf")
+    best_key = (float("inf"), float("inf"))
     best_epoch = None
     best_metrics = None
     best_path = experiment.run_directory / "pretrained_checkpoint.pt"
     for epoch in range(1, EPOCHS + 1):
-        weighted_loss = pretrain_one_epoch(agent, training_loader, class_weights)
+        train_mse = pretrain_one_epoch(agent, training_loader)
         train_metrics = evaluate_imitation(agent, training_eval_loader, num_actions)
         val_metrics = evaluate_imitation(agent, validation_loader, num_actions)
-        is_best = val_metrics["balanced_accuracy"] > best_score
+        selection_key = (val_metrics["score_gap"], val_metrics["mse"])
+        is_best = selection_key < best_key
         checkpoint = build_checkpoint(
             agent, epoch, observation_size, num_actions, options, train_metrics, val_metrics,
         )
-        checkpoint["training_weighted_loss"] = weighted_loss
+        checkpoint["training_mse"] = train_mse
         save_checkpoint(experiment.run_directory / f"checkpoint_epoch_{epoch:03d}.pt", checkpoint)
         if is_best:
-            best_score = val_metrics["balanced_accuracy"]
+            best_key = selection_key
             best_epoch = epoch
             best_metrics = copy.deepcopy(val_metrics)
             save_checkpoint(best_path, checkpoint)
@@ -460,11 +472,11 @@ def main():
                 val_metrics["confusion_matrix"], fmt="%d", delimiter=",",
             )
         print(
-            f"Epoch {epoch}/{EPOCHS} | weighted_train_loss={weighted_loss:.4f}\n"
-            f"  train: loss={train_metrics['loss']:.4f} "
+            f"Epoch {epoch}/{EPOCHS} | training_mse={train_mse:.6f}\n"
+            f"  train: mse={train_metrics['mse']:.6f} score_gap={train_metrics['score_gap']:.6f} "
             f"accuracy={train_metrics['accuracy']:.2%} "
             f"balanced_accuracy={train_metrics['balanced_accuracy']:.2%}\n"
-            f"  val:   loss={val_metrics['loss']:.4f} "
+            f"  val:   mse={val_metrics['mse']:.6f} score_gap={val_metrics['score_gap']:.6f} "
             f"accuracy={val_metrics['accuracy']:.2%} "
             f"balanced_accuracy={val_metrics['balanced_accuracy']:.2%}"
             + (" | saved best" if is_best else ""),
@@ -472,11 +484,11 @@ def main():
         )
         row = {
             "pretraining_epoch": epoch,
-            "training_weighted_loss": weighted_loss,
+            "training_mse": train_mse,
             "is_best": is_best,
         }
         for name, metrics in (("train", train_metrics), ("validation", val_metrics)):
-            for key in ("loss", "accuracy", "balanced_accuracy"):
+            for key in ("mse", "score_gap", "accuracy", "balanced_accuracy"):
                 row[f"{name}_{key}"] = metrics[key]
             for action, recall in enumerate(metrics["recall"]):
                 row[f"{name}_recall_action_{action}"] = recall
@@ -486,7 +498,8 @@ def main():
     print_diagnostics(best_metrics, f"Best validation epoch {best_epoch}")
     print(
         f"\nBest epoch: {best_epoch}\n"
-        f"Best validation balanced accuracy: {best_score:.2%}\n"
+        f"Best validation score gap: {best_key[0]:.6f}\n"
+        f"Validation MSE at selected epoch: {best_key[1]:.6f}\n"
         f"Checkpoint: {best_path}\n"
         "Sionna service-quality evaluation has not been run.",
         flush=True,
