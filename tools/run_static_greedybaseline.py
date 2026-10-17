@@ -24,7 +24,7 @@ from uav_rl.configuration import ProjectConfig
 
 from pilot_movement import choose_greedy_action, make_environment
 
-METHOD = "greedy"  # "stationary", "greedy", or "dqn"; --method overrides this.
+METHOD = "stationary"  # "stationary", "greedy", or "dqn"; --method overrides this.
 DQN_CHECKPOINT = (
     PROJECT_ROOT / "outputs" / "demand_300s_seed41" / "dqn"
     / "500ep_2layers_masked_lr0001_rm50k" / "best_checkpoint.pt"
@@ -99,8 +99,8 @@ def main() -> None:
     )
 
     test_dataset = ScenarioDataset(
-        csv_path=settings.scenario_csv("validation"),
-        demands_path=settings.demands_csv("validation"),
+        csv_path=settings.scenario_csv("test"),
+        demands_path=settings.demands_csv("test"),
         network=network,
         expected_users=settings.number_of_users,
     )

@@ -210,6 +210,8 @@ def main() -> None:
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
         future_position_horizons_s=settings.future_position_horizons_s,
+        user_velocity_enabled=settings.user_velocity_enabled,
+        user_velocity_scale_mps=settings.user_velocity_scale_mps,
     )
 
     # Training environment
@@ -223,6 +225,8 @@ def main() -> None:
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
         future_position_horizons_s=settings.future_position_horizons_s,
+        user_velocity_enabled=settings.user_velocity_enabled,
+        user_velocity_scale_mps=settings.user_velocity_scale_mps,
     )
 
     print(

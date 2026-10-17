@@ -117,7 +117,9 @@ class DQNAgent:
         if len(self.replay_memory) < self.mini_batch_size:
             return None
 
-        mini_batch = self.replay_memory.sample(self.mini_batch_size)
+        mini_batch = self.replay_memory.sample(
+            self.mini_batch_size,
+        )
 
         (states, actions, rewards, next_states, dones, next_masks) = zip(*mini_batch)
 
