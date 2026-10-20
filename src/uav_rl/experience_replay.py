@@ -11,6 +11,7 @@ class ReplayMemory():
 
     def append(self, transition):
         self.memory.append(transition)
+
     def sample(self, sample_size, terminal_count=0):
         # Default: ordinary uniform replay.
         if terminal_count == 0:

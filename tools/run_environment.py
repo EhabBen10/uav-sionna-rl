@@ -210,8 +210,6 @@ def main() -> None:
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
         future_position_horizons_s=settings.future_position_horizons_s,
-        user_velocity_enabled=settings.user_velocity_enabled,
-        user_velocity_scale_mps=settings.user_velocity_scale_mps,
     )
 
     # Training environment
@@ -225,8 +223,6 @@ def main() -> None:
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
         future_position_horizons_s=settings.future_position_horizons_s,
-        user_velocity_enabled=settings.user_velocity_enabled,
-        user_velocity_scale_mps=settings.user_velocity_scale_mps,
     )
 
     print(
@@ -259,14 +255,14 @@ def main() -> None:
         replay_warmup_size=training_config["replay_warmup"]
     )
 
-    loaded = prefill_greedy_replay(
-    agent=agent,
-    trainer=trainer,
-    settings=settings,
-    train_scenario_ids=datasets["train"].scenario_ids,
-    )
+    # loaded = prefill_greedy_replay(
+    # agent=agent,
+    # trainer=trainer,
+    # settings=settings,
+    # train_scenario_ids=datasets["train"].scenario_ids,
+    # )
 
-    training_config["greedy_prefill_loaded"] = loaded
+    # training_config["greedy_prefill_loaded"] = loaded
 
     experiment = ExperimentManager(
         output_root=settings.dqn_directory.parent,

@@ -31,8 +31,6 @@ class UAVPositioningEnv(gym.Env):
                 demand_minimum_mbps: float = 22.62,
                 demand_maximum_mbps: float = 42.57,
                 future_position_horizons_s: tuple[float, ...] = (),
-                user_velocity_enabled: bool = False,
-                user_velocity_scale_mps: float = 1.6,
                  ) -> None:
         super().__init__()
         self.uav_scene = uav_scene
@@ -65,14 +63,6 @@ class UAVPositioningEnv(gym.Env):
         self.action_space = gym.spaces.Discrete(len(self.ACTION_DIRECTIONS))
 
         self.current_step = 0
-        self.user_velocity_enabled = user_velocity_enabled
-        self.user_velocity_scale_mps = float(user_velocity_scale_mps)
-        if type(user_velocity_enabled) is not bool:
-            raise ValueError("user_velocity_enabled must be a boolean.")
-        if not np.isfinite(self.user_velocity_scale_mps) or self.user_velocity_scale_mps <= 0:
-            raise ValueError("user_velocity_scale_mps must be finite and positive.")
-        self.user_velocities_mps = np.zeros((self.num_users, 2), dtype=np.float32)
-        self._previous_user_xy = None
 
         self.future_position_horizons_s = tuple(float(h) for h in future_position_horizons_s)
         if any(not np.isfinite(h) or h <= 0 for h in self.future_position_horizons_s):
@@ -81,8 +71,6 @@ class UAVPositioningEnv(gym.Env):
         # Observation: UAV xyz, user xy pairs, user demands, time,
         # then user xy pairs for each future horizon (in configured order).
         observation_size = 4 + 3 * self.num_users + 2 * self.num_users * len(self.future_position_horizons_s)
-        if self.user_velocity_enabled:
-            observation_size += 2 * self.num_users
 
         self.scene_bounds = self.uav_scene.get_scene_bounds()
         # Define what the agent can observe
@@ -171,14 +159,6 @@ class UAVPositioningEnv(gym.Env):
                 [observation, future_xy.ravel()]
             ).astype(np.float32)
 
-        # Append observed velocities after any optional future-position inputs.
-        # Reading an observation never advances or updates the velocity history.
-        if self.user_velocity_enabled:
-            velocity = np.clip(
-                self.user_velocities_mps / self.user_velocity_scale_mps, -1.0, 1.0
-            )
-            observation = np.concatenate([observation, velocity.ravel()]).astype(np.float32)
-
         if not self.observation_space.contains(observation):
             raise ValueError(
                 f"Observation outside declared space: {observation}"
@@ -239,10 +219,6 @@ class UAVPositioningEnv(gym.Env):
             self.mobility_manager.positions
         )
         self.uav_scene.reset_uav()
-        self._previous_user_xy = np.asarray(
-            self.uav_scene.get_user_positions(), dtype=np.float64
-        )[:, :2].copy()
-        self.user_velocities_mps = np.zeros((self.num_users, 2), dtype=np.float32)
 
         # Evaluation can log t=0 without moving the UAV/users or advancing time.
         # Training resets skip this extra channel evaluation by default.
@@ -296,11 +272,6 @@ class UAVPositioningEnv(gym.Env):
             self.time_step_s
         )
         self.uav_scene.set_user_positions(positions)
-        current_xy = np.asarray(self.uav_scene.get_user_positions(), dtype=np.float64)[:, :2]
-        self.user_velocities_mps = (
-            (current_xy - self._previous_user_xy) / self.time_step_s
-        ).astype(np.float32)
-        self._previous_user_xy = current_xy.copy()
 
         # Evaluate links after both UAV and users have moved.
         metrics = self.channel.evaluate()

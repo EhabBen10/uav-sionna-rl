@@ -9,7 +9,7 @@ uav:
   maximum_altitude_m: 122.0
   horizontal_clearance_m: 5.0
   vertical_clearance_m: 5.0
-  movement_step_m: 5.0
+  movement_step_m: 10.0
 
 simulation:
   duration_s: 300.0
@@ -19,11 +19,6 @@ simulation:
 future_positions:
   enabled: false  # Retrain with true to include the extra inputs.
   horizons_s: [5.0, 10.0, 20.0]  # Seconds ahead, not simulation steps.
-
-# Observed displacement / elapsed time; zero at reset, no future route access.
-user_velocity:
-  enabled: true
-  scale_mps: 1.6  # Components divided by this scale and clipped to [-1, 1].
 
 mobility:
   routes_path: scenes/aarhustrojborg/mobility_routes.csv
@@ -62,10 +57,10 @@ experiment:
   name: demand_300s_seed41
   output_root: outputs
   seed: 41
-  id: 500ep_2layers_masked_lr0001_rm50k_velocity
+  id: 500ep_2layers_masked_lr0001_rm50k_10mstep_4terminalsamples
 
 training:
-  hidden_layers: 2  # 34 -> 256 -> 256 -> 7 with six users and velocity enabled.
+  hidden_layers: 2  # 22 -> 256 -> 256 -> 7; use 1 for the original network.
   action_masking: true  # Exclude movements that violate the existing geometry rules.
   episodes: 500
   double_dqn: false

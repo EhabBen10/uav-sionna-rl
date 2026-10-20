@@ -119,6 +119,7 @@ class DQNAgent:
 
         mini_batch = self.replay_memory.sample(
             self.mini_batch_size,
+            terminal_count=4,
         )
 
         (states, actions, rewards, next_states, dones, next_masks) = zip(*mini_batch)

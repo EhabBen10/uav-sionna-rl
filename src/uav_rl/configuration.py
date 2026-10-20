@@ -40,17 +40,6 @@ class ProjectConfig:
 
         self.maximum_steps = self._calculate_steps()
         self.future_position_horizons_s = self._future_position_horizons()
-        velocity = self.raw.get("user_velocity", {})
-        if not isinstance(velocity, dict):
-            raise ValueError("user_velocity must be a mapping.")
-        self.user_velocity_enabled = velocity.get("enabled", False)
-        self.user_velocity_scale_mps = velocity.get("scale_mps", 1.6)
-        if type(self.user_velocity_enabled) is not bool:
-            raise ValueError("user_velocity.enabled must be true or false.")
-        if (type(self.user_velocity_scale_mps) not in (int, float)
-                or not math.isfinite(self.user_velocity_scale_mps)
-                or self.user_velocity_scale_mps <= 0):
-            raise ValueError("user_velocity.scale_mps must be finite and positive.")
 
         self.number_of_users = int(
             self.mobility["number_of_users"]

@@ -32,7 +32,7 @@ def make_manager():
     ])
 
 
-def make_environment(horizons=(), **kwargs):
+def make_environment(horizons=()):
     scene = SimpleNamespace(
         user_positions=make_manager().positions,
         minimum_altitude_m=50.0,
@@ -55,7 +55,6 @@ def make_environment(horizons=(), **kwargs):
     return UAVPositioningEnv(
         scene, channel, scenarios, max_steps=2, time_step_s=0.5,
         future_position_horizons_s=horizons,
-        **kwargs,
     )
 
 
