@@ -101,9 +101,9 @@ class UAVScene:
         self.uav.position = self._validate_position(position)
         return True
 
-    def reset_uav(self) -> None:
+    def reset_uav(self, reference_positions=None) -> None:
         """Initialize the UAV from the current users' centroid."""
-        requested, selected = self._select_centroid_uav_position()
+        requested, selected = self._select_centroid_uav_position(reference_positions)
 
         if not self.move_uav(selected.tolist()):
             raise RuntimeError("Failed to initialize UAV.")
@@ -351,8 +351,13 @@ class UAVScene:
             for coordinate in position
         ]
 
-    def _select_centroid_uav_position(self) -> tuple[np.ndarray, np.ndarray]:
-        positions = np.asarray(self.user_positions, dtype=np.float64)
+    def _select_centroid_uav_position(self, reference_positions=None) -> tuple[np.ndarray, np.ndarray]:
+        positions = np.asarray(
+            self.user_positions
+            if reference_positions is None
+            else reference_positions,
+            dtype=np.float64,
+        )
         centroid_xy = positions[:, :2].mean(axis=0)
 
         requested = np.array([centroid_xy[0], centroid_xy[1], self.initial_altitude_m], dtype=np.float64,)

@@ -241,6 +241,7 @@ def main() -> None:
         time_step_s=settings.time_step_s,
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
+        airtime_divisor=settings.airtime_divisor,
     )
 
     fields = [

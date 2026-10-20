@@ -151,3 +151,51 @@ class ScenarioDataset:
         return MobilityManager(movers)
 
     
+class SingleUserDataset:
+    """Expose one original user while retaining source scenario metadata."""
+
+    def __init__(
+            self,
+            original: ScenarioDataset,
+            user_index: int,
+            preserve_original_uav_start: bool = False,
+    ) -> None:
+        if (
+            type(user_index) is not int
+            or not 0 <= user_index < original.number_of_users
+        ):
+            raise ValueError("Selected user index is out of range.")
+
+        self.original = original
+        self.user_index = user_index
+        self.number_of_users = 1
+        self.scenario_ids = original.scenario_ids
+        # Existing sampling/logging describes the source configuration.
+        self.scenarios = original.scenarios
+        self.demands = {
+            scenario_id: original.demands[scenario_id][[user_index]].copy()
+            for scenario_id in self.scenario_ids
+        }
+        self.initial_reference_positions = None
+        if preserve_original_uav_start:
+            self.initial_reference_positions = {
+                scenario_id: original.create_manager(scenario_id).positions.copy()
+                for scenario_id in self.scenario_ids
+            }
+
+    def sample_id(self, rng: np.random.Generator) -> str:
+        return self.original.sample_id(rng)
+
+    def create_manager(self, scenario_id: str) -> MobilityManager:
+        manager = self.original.create_manager(scenario_id)
+        remaining = self.user_index
+        for mover in manager.user_movers:
+            if remaining < mover.number_of_users:
+                # Keep the individual's original offset within their group.
+                offset = mover.member_offsets_m[remaining]
+                mover.number_of_users = 1
+                mover.member_offsets_m = np.array([offset], dtype=float)
+                return MobilityManager([mover])
+            remaining -= mover.number_of_users
+
+        raise RuntimeError("Selected user was not found.")

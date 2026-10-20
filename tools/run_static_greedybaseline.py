@@ -19,7 +19,7 @@ from uav_rl.scene import UAVScene
 from uav_rl.trainer import DQNTrainer
 from uav_rl.experiment import ExperimentManager
 from uav_rl.mobility import MobilityNetwork
-from uav_rl.scenarios import ScenarioDataset
+from uav_rl.scenarios import ScenarioDataset, SingleUserDataset
 from uav_rl.configuration import ProjectConfig
 
 from pilot_movement import choose_greedy_action, make_environment
@@ -42,8 +42,8 @@ def greedy_action(env, state):
     )
     return action
 
-def get_test_output(settings, method):
-    test_root = settings.experiment_directory / "test_set"
+def get_test_output(settings, method, split="test"):
+    test_root = settings.experiment_directory / f"{split}_set"
 
     if method in ("greedy", "stationary"):
         return test_root / "baselines", method
@@ -56,11 +56,15 @@ def get_test_output(settings, method):
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Evaluate stationary, greedy, or a saved DQN on the test scenarios."
+        description="Evaluate stationary, greedy, or a saved DQN on a scenario split."
     )
     parser.add_argument("--method", choices=["stationary", "greedy", "dqn"], default=METHOD)
     parser.add_argument("--checkpoint", type=Path, default=DQN_CHECKPOINT)
+    parser.add_argument("--config", type=Path, help="Configuration for stationary/greedy evaluation.")
+    parser.add_argument("--split", choices=["train", "validation", "test"], default="validation")
     args = parser.parse_args()
+    if args.method == "dqn" and args.config is not None:
+        parser.error("DQN evaluation uses its checkpoint config; omit --config.")
     method = args.method
 
     checkpoint = None
@@ -80,7 +84,7 @@ def main() -> None:
             flush=True,
         )
     else:
-        settings = ProjectConfig()
+        settings = ProjectConfig(args.config) if args.config else ProjectConfig()
 
     selectors = {
         "stationary": stationary_action,
@@ -93,21 +97,33 @@ def main() -> None:
     np.random.seed(settings.seed)
     torch.manual_seed(settings.seed)
 
-    # Load only the test scenarios and their saved demands.
+    # Load the requested split and its saved demands.
     network = MobilityNetwork.from_csv(
         settings.mobility_routes_path
     )
 
     test_dataset = ScenarioDataset(
-        csv_path=settings.scenario_csv("validation"),
-        demands_path=settings.demands_csv("validation"),
+        csv_path=settings.scenario_csv(args.split),
+        demands_path=settings.demands_csv(args.split),
         network=network,
         expected_users=settings.number_of_users,
     )
 
+    if settings.selected_user_index is not None:
+        test_dataset = SingleUserDataset(
+            test_dataset,
+            settings.selected_user_index,
+            settings.preserve_original_uav_start,
+        )
+
+    print(
+        f"Split: {args.split} | active users: {test_dataset.number_of_users} | "
+        f"airtime divisor: {settings.airtime_divisor if settings.airtime_divisor is not None else test_dataset.number_of_users}",
+        flush=True,
+    )
     scenario_ids = list(test_dataset.scenario_ids)
 
-    output_root, run_name = get_test_output(settings, method)
+    output_root, run_name = get_test_output(settings, method, args.split)
     experiment = ExperimentManager(
         output_root=output_root,
         run_name=run_name,
@@ -178,7 +194,7 @@ def main() -> None:
 
         metadata = {
             "controller": method,
-            "split": "test",
+            "split": args.split,
             "evaluation_episode": evaluation_episode,
         }
 
@@ -189,7 +205,7 @@ def main() -> None:
         scenario_summaries.append(summary)
 
         experiment.append_csv_rows(
-            "test_scenarios.csv",
+            f"{args.split}_scenarios.csv",
             [summary],
         )
 
@@ -200,7 +216,7 @@ def main() -> None:
         }
 
         experiment.append_csv_rows(
-            "test_uav_trajectory.csv",
+            f"{args.split}_uav_trajectory.csv",
             [
                 {**trajectory_metadata, **row}
                 for row in result["uav_trajectory"]
@@ -208,7 +224,7 @@ def main() -> None:
         )
 
         experiment.append_csv_rows(
-            "test_user_trajectory.csv",
+            f"{args.split}_user_trajectory.csv",
             [
                 {**trajectory_metadata, **row}
                 for row in result["user_trajectory"]
@@ -229,7 +245,7 @@ def main() -> None:
 
     overall = {
         "controller": method,
-        "split": "test",
+        "split": args.split,
         "scenario_count": len(scenario_summaries),
     }
 
@@ -254,11 +270,16 @@ def main() -> None:
     )
 
     experiment.append_csv_rows(
-        "test_summary.csv",
+        f"{args.split}_summary.csv",
         [overall],
     )
 
-    print(f"\nResults saved to: {experiment.run_directory}")
+    print(
+        f"\nMean satisfaction: {overall['mean_satisfaction']:.3f} | "
+        f"Demand met: {100 * overall['fulfillment_fraction']:.1f}% | "
+        f"Mean UAV distance: {overall['distance_traveled_m']:.1f} m"
+    )
+    print(f"Results saved to: {experiment.run_directory}")
 
 if __name__ == "__main__":
     main()

@@ -44,12 +44,19 @@ class ProjectConfig:
         self.number_of_users = int(
             self.mobility["number_of_users"]
         )
+        self.selected_user_index = self.mobility.get(
+            "selected_user_index", None
+        )
+        self.preserve_original_uav_start = self.mobility.get(
+            "preserve_original_uav_start", False
+        )
         self.demand_minimum_mbps = float(
             self.demand["minimum_mbps"]
         )
         self.demand_maximum_mbps = float(
             self.demand["maximum_mbps"]
         )
+        self.airtime_divisor = self.demand.get("airtime_divisor")
         self.mobility_generation = self.raw["mobility_generation"]
         self._validate()
 
@@ -85,6 +92,10 @@ class ProjectConfig:
         return int(exact_steps)
 
     def _validate(self) -> None:
+        if self.airtime_divisor is not None and (
+            type(self.airtime_divisor) is not int or self.airtime_divisor < 1
+        ):
+            raise ValueError("demand.airtime_divisor must be null or a positive integer.")
         if self.number_of_users < 1:
             raise ValueError("number_of_users must be positive.")
         if not (
@@ -94,6 +105,20 @@ class ProjectConfig:
         ):
             raise ValueError(
                 "Demand bounds must be positive and increasing."
+            )
+        if self.selected_user_index is not None:
+            if (
+                type(self.selected_user_index) is not int
+                or not 0 <= self.selected_user_index < self.number_of_users
+            ):
+                raise ValueError(
+                    "selected_user_index must be null or an integer "
+                    "between 0 and number_of_users - 1."
+                )
+
+        if type(self.preserve_original_uav_start) is not bool:
+            raise ValueError(
+                "preserve_original_uav_start must be true or false."
             )
         if not self.mobility_routes_path.is_file():
             raise FileNotFoundError(

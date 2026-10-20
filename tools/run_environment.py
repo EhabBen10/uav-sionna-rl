@@ -3,6 +3,7 @@ import sys
 import numpy as np
 import torch
 import random
+import argparse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = PROJECT_ROOT / "src"
@@ -15,7 +16,7 @@ from uav_rl.scene import UAVScene
 from uav_rl.trainer import DQNTrainer
 from uav_rl.experiment import ExperimentManager
 from uav_rl.mobility import MobilityNetwork
-from uav_rl.scenarios import ScenarioDataset
+from uav_rl.scenarios import ScenarioDataset, SingleUserDataset
 from uav_rl.configuration import ProjectConfig
 
 def prefill_greedy_replay(agent, trainer, settings, train_scenario_ids):
@@ -112,7 +113,14 @@ def prefill_greedy_replay(agent, trainer, settings, train_scenario_ids):
     return count
 
 def main() -> None:
-    settings = ProjectConfig()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=PROJECT_ROOT / "config" / "baseline.yaml",
+    )
+    args = parser.parse_args()
+    settings = ProjectConfig(args.config)
     config = settings.raw
     seed = settings.seed
 
@@ -156,8 +164,28 @@ def main() -> None:
         for split in ("train", "validation", "test")
     }
 
+    if settings.selected_user_index is not None:
+        datasets = {
+            split: SingleUserDataset(
+                original=dataset,
+                user_index=settings.selected_user_index,
+                preserve_original_uav_start=(
+                    settings.preserve_original_uav_start
+                ),
+            )
+            for split, dataset in datasets.items()
+        }
+
     initial_manager = datasets["train"].create_manager(
         datasets["train"].scenario_ids[0]
+    )
+
+    print(
+        f"Source users: {settings.number_of_users}; "
+        f"active users: {datasets['train'].number_of_users}; "
+        f"selected original user: {settings.selected_user_index}; "
+        f"preserve original UAV start: "
+        f"{settings.preserve_original_uav_start}"
     )
 
     # 1. Scene
@@ -209,6 +237,7 @@ def main() -> None:
         time_step_s=settings.time_step_s,
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
+        airtime_divisor=settings.airtime_divisor,
         future_position_horizons_s=settings.future_position_horizons_s,
     )
 
@@ -222,6 +251,7 @@ def main() -> None:
         time_step_s=settings.time_step_s,
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
+        airtime_divisor=settings.airtime_divisor,
         future_position_horizons_s=settings.future_position_horizons_s,
     )
 

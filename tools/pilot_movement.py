@@ -68,7 +68,7 @@ def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray, *, return_
             evaluations += 1
 
             # equale airtime is applied exactly once. 
-            service = capacities / env.num_users
+            service = capacities / env.airtime_divisor
             score = float(np.minimum(service / demands, 1.0).mean())
 
             if not np.isfinite(score):
@@ -135,6 +135,7 @@ def make_environment(settings: ProjectConfig, dataset: ScenarioDataset) -> UAVPo
         time_step_s=settings.time_step_s,
         demand_minimum_mbps=settings.demand_minimum_mbps,
         demand_maximum_mbps=settings.demand_maximum_mbps,
+        airtime_divisor=settings.airtime_divisor,
         future_position_horizons_s=settings.future_position_horizons_s,
     )
 

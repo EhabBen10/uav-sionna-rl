@@ -31,12 +31,18 @@ class UAVPositioningEnv(gym.Env):
                 demand_minimum_mbps: float = 22.62,
                 demand_maximum_mbps: float = 42.57,
                 future_position_horizons_s: tuple[float, ...] = (),
+                airtime_divisor: int | None = None,
                  ) -> None:
         super().__init__()
         self.uav_scene = uav_scene
         self.channel = channel
 
         self.num_users = len(self.uav_scene.user_positions)
+        if airtime_divisor is not None and (
+            type(airtime_divisor) is not int or airtime_divisor < 1
+        ):
+            raise ValueError("airtime_divisor must be null or a positive integer.")
+        self.airtime_divisor = self.num_users if airtime_divisor is None else airtime_divisor
 
         self.scenarios = scenarios
         self.mobility_manager = None
@@ -182,7 +188,7 @@ class UAVPositioningEnv(gym.Env):
             capacity_mbps = np.asarray(
                 [metric.rate_bps / 1e6 for metric in metrics], dtype=np.float32
             )
-            service_mbps = capacity_mbps / self.num_users
+            service_mbps = capacity_mbps / self.airtime_divisor
             satisfaction = np.minimum(service_mbps / self.user_demands_mbps, 1.0)
             fulfilled = service_mbps >= self.user_demands_mbps
             info["rates_mbps"] = capacity_mbps.tolist()
@@ -218,7 +224,18 @@ class UAVPositioningEnv(gym.Env):
         self.uav_scene.set_user_positions(
             self.mobility_manager.positions
         )
-        self.uav_scene.reset_uav()
+        reference_positions = getattr(
+            self.scenarios,
+            "initial_reference_positions",
+            None,
+        )
+        self.uav_scene.reset_uav(
+            reference_positions=(
+                reference_positions[scenario_id]
+                if reference_positions is not None
+                else None
+            )
+        )
 
         # Evaluation can log t=0 without moving the UAV/users or advancing time.
         # Training resets skip this extra channel evaluation by default.
@@ -245,13 +262,13 @@ class UAVPositioningEnv(gym.Env):
         new_position = (current_position + self.movement_step * direction)
         return self.uav_scene.move_uav(new_position)
 
-    # Equal-airtime mean demand satisfaction across users.
+    # Mean demand satisfaction using the configured airtime share.
     def _calculate_reward(self, metrics) -> float:
         capacity_mbps = np.asarray(
             [metric.rate_bps / 1e6 for metric in metrics],
             dtype=np.float32,
         )
-        service_mbps = capacity_mbps / self.num_users
+        service_mbps = capacity_mbps / self.airtime_divisor
         satisfaction = np.minimum(
             service_mbps / self.user_demands_mbps,
             1.0,
