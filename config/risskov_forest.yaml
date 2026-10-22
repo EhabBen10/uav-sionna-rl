@@ -26,8 +26,8 @@ mobility:
   number_of_users: 6
 
 demand:
-  minimum_mbps: 23.0
-  maximum_mbps: 30.0
+  minimum_mbps: 38.0
+  maximum_mbps: 43.0
   allocation: equal_airtime
   queueing: false
 

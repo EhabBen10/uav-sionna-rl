@@ -125,7 +125,13 @@ def main() -> None:
             "default: process the complete configured selection."
         ),
     )
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=PROJECT_ROOT / "config" / "baseline.yaml",
+    )
     args = parser.parse_args()
+    settings = ProjectConfig(args.config)
 
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive.")
