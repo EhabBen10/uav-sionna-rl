@@ -4,7 +4,7 @@ import sys
 
 import networkx as nx
 import numpy as np
-
+import argparse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = PROJECT_ROOT / "src"
@@ -245,7 +245,14 @@ def save_split(
 
 
 def main() -> None:
-    settings = ProjectConfig()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=PROJECT_ROOT / "config" / "baseline.yaml",
+    )
+    args = parser.parse_args()
+    settings = ProjectConfig(args.config)
     generation = settings.mobility_generation
 
     scenarios_per_split = {

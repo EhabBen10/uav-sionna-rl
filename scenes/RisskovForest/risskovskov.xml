@@ -1,0 +1,1098 @@
+<scene version="2.1.0">
+
+<!-- Defaults, these can be set via the command line: -Darg=value -->
+
+
+<!-- Camera and Rendering Parameters -->
+
+	<integrator type="path" id="elm__0" name="elm__0">
+		<integer name="max_depth" value="12"/>
+	</integrator>
+
+<!-- Materials -->
+
+	<bsdf type="diffuse" id="mat-itu_medium_dry_ground" name="mat-itu_medium_dry_ground">
+		<rgb value="0.065410 0.074899 0.001548" name="reflectance"/>
+	</bsdf>
+	<bsdf type="diffuse" id="mat-itu_wood" name="mat-itu_wood">
+		<rgb value="1.000000 0.500000 0.200000" name="reflectance"/>
+	</bsdf>
+	<bsdf type="diffuse" id="mat-itu_metal" name="mat-itu_metal">
+		<rgb value="0.290000 0.250000 0.210000" name="reflectance"/>
+	</bsdf>
+	<bsdf type="diffuse" id="mat-itu_concrete" name="mat-itu_concrete">
+		<rgb value="0.065255 0.025180 0.000000" name="reflectance"/>
+	</bsdf>
+
+<!-- Emitters -->
+
+
+<!-- Shapes -->
+
+	<shape type="ply" id="mesh-Plane" name="mesh-Plane">
+		<string name="filename" value="meshes/Plane.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_medium_dry_ground" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element-itu_wood" name="mesh-element-itu_wood">
+		<string name="filename" value="meshes/element-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element-itu_metal" name="mesh-element-itu_metal">
+		<string name="filename" value="meshes/element-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Selskabspavillonen-itu_wood" name="mesh-Selskabspavillonen-itu_wood">
+		<string name="filename" value="meshes/Selskabspavillonen-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Selskabspavillonen-itu_metal" name="mesh-Selskabspavillonen-itu_metal">
+		<string name="filename" value="meshes/Selskabspavillonen-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Sjette_Frederiks_Kro-itu_wood" name="mesh-Sjette_Frederiks_Kro-itu_wood">
+		<string name="filename" value="meshes/Sjette_Frederiks_Kro-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Sjette_Frederiks_Kro-itu_metal" name="mesh-Sjette_Frederiks_Kro-itu_metal">
+		<string name="filename" value="meshes/Sjette_Frederiks_Kro-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_001-itu_wood" name="mesh-element_001-itu_wood">
+		<string name="filename" value="meshes/element_001-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_001-itu_metal" name="mesh-element_001-itu_metal">
+		<string name="filename" value="meshes/element_001-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_002-itu_wood" name="mesh-element_002-itu_wood">
+		<string name="filename" value="meshes/element_002-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_002-itu_metal" name="mesh-element_002-itu_metal">
+		<string name="filename" value="meshes/element_002-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_003-itu_wood" name="mesh-element_003-itu_wood">
+		<string name="filename" value="meshes/element_003-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_003-itu_metal" name="mesh-element_003-itu_metal">
+		<string name="filename" value="meshes/element_003-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_004-itu_wood" name="mesh-element_004-itu_wood">
+		<string name="filename" value="meshes/element_004-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_004-itu_metal" name="mesh-element_004-itu_metal">
+		<string name="filename" value="meshes/element_004-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_005-itu_wood" name="mesh-element_005-itu_wood">
+		<string name="filename" value="meshes/element_005-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_005-itu_metal" name="mesh-element_005-itu_metal">
+		<string name="filename" value="meshes/element_005-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_006-itu_wood" name="mesh-element_006-itu_wood">
+		<string name="filename" value="meshes/element_006-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_006-itu_metal" name="mesh-element_006-itu_metal">
+		<string name="filename" value="meshes/element_006-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_007-itu_wood" name="mesh-element_007-itu_wood">
+		<string name="filename" value="meshes/element_007-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_007-itu_metal" name="mesh-element_007-itu_metal">
+		<string name="filename" value="meshes/element_007-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_008-itu_wood" name="mesh-element_008-itu_wood">
+		<string name="filename" value="meshes/element_008-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_008-itu_metal" name="mesh-element_008-itu_metal">
+		<string name="filename" value="meshes/element_008-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_009-itu_wood" name="mesh-element_009-itu_wood">
+		<string name="filename" value="meshes/element_009-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_009-itu_metal" name="mesh-element_009-itu_metal">
+		<string name="filename" value="meshes/element_009-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_010-itu_wood" name="mesh-element_010-itu_wood">
+		<string name="filename" value="meshes/element_010-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_010-itu_metal" name="mesh-element_010-itu_metal">
+		<string name="filename" value="meshes/element_010-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_011-itu_wood" name="mesh-element_011-itu_wood">
+		<string name="filename" value="meshes/element_011-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_011-itu_metal" name="mesh-element_011-itu_metal">
+		<string name="filename" value="meshes/element_011-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_012-itu_wood" name="mesh-element_012-itu_wood">
+		<string name="filename" value="meshes/element_012-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_012-itu_metal" name="mesh-element_012-itu_metal">
+		<string name="filename" value="meshes/element_012-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_013-itu_wood" name="mesh-element_013-itu_wood">
+		<string name="filename" value="meshes/element_013-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_013-itu_metal" name="mesh-element_013-itu_metal">
+		<string name="filename" value="meshes/element_013-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_143-itu_wood" name="mesh-element_143-itu_wood">
+		<string name="filename" value="meshes/element_143-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_143-itu_metal" name="mesh-element_143-itu_metal">
+		<string name="filename" value="meshes/element_143-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_145-itu_wood" name="mesh-element_145-itu_wood">
+		<string name="filename" value="meshes/element_145-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_145-itu_metal" name="mesh-element_145-itu_metal">
+		<string name="filename" value="meshes/element_145-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Danhostel_Aarhus-itu_metal" name="mesh-Danhostel_Aarhus-itu_metal">
+		<string name="filename" value="meshes/Danhostel_Aarhus-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Danhostel_Aarhus-itu_wood" name="mesh-Danhostel_Aarhus-itu_wood">
+		<string name="filename" value="meshes/Danhostel_Aarhus-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_176-itu_wood" name="mesh-element_176-itu_wood">
+		<string name="filename" value="meshes/element_176-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_176-itu_metal" name="mesh-element_176-itu_metal">
+		<string name="filename" value="meshes/element_176-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_177-itu_wood" name="mesh-element_177-itu_wood">
+		<string name="filename" value="meshes/element_177-itu_wood.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_wood" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_177-itu_metal" name="mesh-element_177-itu_metal">
+		<string name="filename" value="meshes/element_177-itu_metal.ply"/>
+		<boolean name="face_normals" value="true"/>
+		<ref id="mat-itu_metal" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Gren_vej" name="mesh-Gren_vej">
+		<string name="filename" value="meshes/Gren_vej.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej" name="mesh-Dronning_Margrethes_Vej">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Nordre_Ringgade" name="mesh-Nordre_Ringgade">
+		<string name="filename" value="meshes/Nordre_Ringgade.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_001" name="mesh-Dronning_Margrethes_Vej_001">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Nordre_Ringgade_001" name="mesh-Nordre_Ringgade_001">
+		<string name="filename" value="meshes/Nordre_Ringgade_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_002" name="mesh-Dronning_Margrethes_Vej_002">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_002.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_003" name="mesh-Dronning_Margrethes_Vej_003">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_003.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_004" name="mesh-Dronning_Margrethes_Vej_004">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_004.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_005" name="mesh-Dronning_Margrethes_Vej_005">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_005.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Nordre_Ringgade_002" name="mesh-Nordre_Ringgade_002">
+		<string name="filename" value="meshes/Nordre_Ringgade_002.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_262" name="mesh-element_262">
+		<string name="filename" value="meshes/element_262.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Gren_vej_001" name="mesh-Gren_vej_001">
+		<string name="filename" value="meshes/Gren_vej_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_007" name="mesh-Dronning_Margrethes_Vej_007">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_007.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Nordre_Ringgade_003" name="mesh-Nordre_Ringgade_003">
+		<string name="filename" value="meshes/Nordre_Ringgade_003.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_008" name="mesh-Dronning_Margrethes_Vej_008">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_008.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dronning_Margrethes_Vej_009" name="mesh-Dronning_Margrethes_Vej_009">
+		<string name="filename" value="meshes/Dronning_Margrethes_Vej_009.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlunds_All__001" name="mesh-Marienlunds_All__001">
+		<string name="filename" value="meshes/Marienlunds_All__001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlunds_All__002" name="mesh-Marienlunds_All__002">
+		<string name="filename" value="meshes/Marienlunds_All__002.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlunds_All__003" name="mesh-Marienlunds_All__003">
+		<string name="filename" value="meshes/Marienlunds_All__003.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_178" name="mesh-element_178">
+		<string name="filename" value="meshes/element_178.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlundsvej" name="mesh-Marienlundsvej">
+		<string name="filename" value="meshes/Marienlundsvej.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Salonvejen" name="mesh-Salonvejen">
+		<string name="filename" value="meshes/Salonvejen.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Vestre_Skovvej" name="mesh-Vestre_Skovvej">
+		<string name="filename" value="meshes/Vestre_Skovvej.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-_stre_Skovvej" name="mesh-_stre_Skovvej">
+		<string name="filename" value="meshes/_stre_Skovvej.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlundsvej_003" name="mesh-Marienlundsvej_003">
+		<string name="filename" value="meshes/Marienlundsvej_003.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-_stre_Skovvej_002" name="mesh-_stre_Skovvej_002">
+		<string name="filename" value="meshes/_stre_Skovvej_002.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-_stre_Skovvej_003" name="mesh-_stre_Skovvej_003">
+		<string name="filename" value="meshes/_stre_Skovvej_003.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Vestre_Skovvej_002" name="mesh-Vestre_Skovvej_002">
+		<string name="filename" value="meshes/Vestre_Skovvej_002.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-_stre_Skovvej_004" name="mesh-_stre_Skovvej_004">
+		<string name="filename" value="meshes/_stre_Skovvej_004.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Vestre_Skovvej_003" name="mesh-Vestre_Skovvej_003">
+		<string name="filename" value="meshes/Vestre_Skovvej_003.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Slangestien" name="mesh-Slangestien">
+		<string name="filename" value="meshes/Slangestien.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_182" name="mesh-element_182">
+		<string name="filename" value="meshes/element_182.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Salonbroen" name="mesh-Salonbroen">
+		<string name="filename" value="meshes/Salonbroen.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_183" name="mesh-element_183">
+		<string name="filename" value="meshes/element_183.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Riis_sti" name="mesh-Riis_sti">
+		<string name="filename" value="meshes/Riis_sti.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_184" name="mesh-element_184">
+		<string name="filename" value="meshes/element_184.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Hovedstien" name="mesh-Hovedstien">
+		<string name="filename" value="meshes/Hovedstien.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Spejlet" name="mesh-Spejlet">
+		<string name="filename" value="meshes/Spejlet.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_185" name="mesh-element_185">
+		<string name="filename" value="meshes/element_185.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Skovvangsvejsti" name="mesh-Skovvangsvejsti">
+		<string name="filename" value="meshes/Skovvangsvejsti.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_186" name="mesh-element_186">
+		<string name="filename" value="meshes/element_186.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Risskovstien_001" name="mesh-Risskovstien_001">
+		<string name="filename" value="meshes/Risskovstien_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Risskovstien_002" name="mesh-Risskovstien_002">
+		<string name="filename" value="meshes/Risskovstien_002.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_188" name="mesh-element_188">
+		<string name="filename" value="meshes/element_188.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_190" name="mesh-element_190">
+		<string name="filename" value="meshes/element_190.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_192" name="mesh-element_192">
+		<string name="filename" value="meshes/element_192.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Rundvejen" name="mesh-Rundvejen">
+		<string name="filename" value="meshes/Rundvejen.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_193" name="mesh-element_193">
+		<string name="filename" value="meshes/element_193.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_194" name="mesh-element_194">
+		<string name="filename" value="meshes/element_194.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_195" name="mesh-element_195">
+		<string name="filename" value="meshes/element_195.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_196" name="mesh-element_196">
+		<string name="filename" value="meshes/element_196.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_197" name="mesh-element_197">
+		<string name="filename" value="meshes/element_197.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_198" name="mesh-element_198">
+		<string name="filename" value="meshes/element_198.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_199" name="mesh-element_199">
+		<string name="filename" value="meshes/element_199.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_200" name="mesh-element_200">
+		<string name="filename" value="meshes/element_200.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Egestien" name="mesh-Egestien">
+		<string name="filename" value="meshes/Egestien.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Egestien_001" name="mesh-Egestien_001">
+		<string name="filename" value="meshes/Egestien_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_201" name="mesh-element_201">
+		<string name="filename" value="meshes/element_201.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Skovfogedvej" name="mesh-Skovfogedvej">
+		<string name="filename" value="meshes/Skovfogedvej.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_202" name="mesh-element_202">
+		<string name="filename" value="meshes/element_202.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Skyttekongevejen" name="mesh-Skyttekongevejen">
+		<string name="filename" value="meshes/Skyttekongevejen.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_203" name="mesh-element_203">
+		<string name="filename" value="meshes/element_203.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_205" name="mesh-element_205">
+		<string name="filename" value="meshes/element_205.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_206" name="mesh-element_206">
+		<string name="filename" value="meshes/element_206.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_207" name="mesh-element_207">
+		<string name="filename" value="meshes/element_207.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_209" name="mesh-element_209">
+		<string name="filename" value="meshes/element_209.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_212" name="mesh-element_212">
+		<string name="filename" value="meshes/element_212.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_213" name="mesh-element_213">
+		<string name="filename" value="meshes/element_213.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_214" name="mesh-element_214">
+		<string name="filename" value="meshes/element_214.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_215" name="mesh-element_215">
+		<string name="filename" value="meshes/element_215.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_216" name="mesh-element_216">
+		<string name="filename" value="meshes/element_216.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_217" name="mesh-element_217">
+		<string name="filename" value="meshes/element_217.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_218" name="mesh-element_218">
+		<string name="filename" value="meshes/element_218.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_219" name="mesh-element_219">
+		<string name="filename" value="meshes/element_219.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_220" name="mesh-element_220">
+		<string name="filename" value="meshes/element_220.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_221" name="mesh-element_221">
+		<string name="filename" value="meshes/element_221.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_222" name="mesh-element_222">
+		<string name="filename" value="meshes/element_222.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_223" name="mesh-element_223">
+		<string name="filename" value="meshes/element_223.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_224" name="mesh-element_224">
+		<string name="filename" value="meshes/element_224.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_225" name="mesh-element_225">
+		<string name="filename" value="meshes/element_225.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_226" name="mesh-element_226">
+		<string name="filename" value="meshes/element_226.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_227" name="mesh-element_227">
+		<string name="filename" value="meshes/element_227.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Dj_vlebakken" name="mesh-Dj_vlebakken">
+		<string name="filename" value="meshes/Dj_vlebakken.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_228" name="mesh-element_228">
+		<string name="filename" value="meshes/element_228.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_230" name="mesh-element_230">
+		<string name="filename" value="meshes/element_230.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_231" name="mesh-element_231">
+		<string name="filename" value="meshes/element_231.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_232" name="mesh-element_232">
+		<string name="filename" value="meshes/element_232.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_233" name="mesh-element_233">
+		<string name="filename" value="meshes/element_233.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_234" name="mesh-element_234">
+		<string name="filename" value="meshes/element_234.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_235" name="mesh-element_235">
+		<string name="filename" value="meshes/element_235.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_236" name="mesh-element_236">
+		<string name="filename" value="meshes/element_236.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_237" name="mesh-element_237">
+		<string name="filename" value="meshes/element_237.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_238" name="mesh-element_238">
+		<string name="filename" value="meshes/element_238.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_239" name="mesh-element_239">
+		<string name="filename" value="meshes/element_239.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_240" name="mesh-element_240">
+		<string name="filename" value="meshes/element_240.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_241" name="mesh-element_241">
+		<string name="filename" value="meshes/element_241.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_242" name="mesh-element_242">
+		<string name="filename" value="meshes/element_242.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_243" name="mesh-element_243">
+		<string name="filename" value="meshes/element_243.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_248" name="mesh-element_248">
+		<string name="filename" value="meshes/element_248.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_249" name="mesh-element_249">
+		<string name="filename" value="meshes/element_249.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Fiskerstien" name="mesh-Fiskerstien">
+		<string name="filename" value="meshes/Fiskerstien.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_250" name="mesh-element_250">
+		<string name="filename" value="meshes/element_250.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_251" name="mesh-element_251">
+		<string name="filename" value="meshes/element_251.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Vejlby_sti" name="mesh-Vejlby_sti">
+		<string name="filename" value="meshes/Vejlby_sti.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_252" name="mesh-element_252">
+		<string name="filename" value="meshes/element_252.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_253" name="mesh-element_253">
+		<string name="filename" value="meshes/element_253.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_254" name="mesh-element_254">
+		<string name="filename" value="meshes/element_254.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_255" name="mesh-element_255">
+		<string name="filename" value="meshes/element_255.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_256" name="mesh-element_256">
+		<string name="filename" value="meshes/element_256.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_260" name="mesh-element_260">
+		<string name="filename" value="meshes/element_260.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_261" name="mesh-element_261">
+		<string name="filename" value="meshes/element_261.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_264" name="mesh-element_264">
+		<string name="filename" value="meshes/element_264.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_267" name="mesh-element_267">
+		<string name="filename" value="meshes/element_267.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_268" name="mesh-element_268">
+		<string name="filename" value="meshes/element_268.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_270" name="mesh-element_270">
+		<string name="filename" value="meshes/element_270.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Risskovstien_004" name="mesh-Risskovstien_004">
+		<string name="filename" value="meshes/Risskovstien_004.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_272" name="mesh-element_272">
+		<string name="filename" value="meshes/element_272.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_273" name="mesh-element_273">
+		<string name="filename" value="meshes/element_273.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_274" name="mesh-element_274">
+		<string name="filename" value="meshes/element_274.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_275" name="mesh-element_275">
+		<string name="filename" value="meshes/element_275.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_276" name="mesh-element_276">
+		<string name="filename" value="meshes/element_276.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_277" name="mesh-element_277">
+		<string name="filename" value="meshes/element_277.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_280" name="mesh-element_280">
+		<string name="filename" value="meshes/element_280.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_281" name="mesh-element_281">
+		<string name="filename" value="meshes/element_281.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_282" name="mesh-element_282">
+		<string name="filename" value="meshes/element_282.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_283" name="mesh-element_283">
+		<string name="filename" value="meshes/element_283.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Vejlby_sti_001" name="mesh-Vejlby_sti_001">
+		<string name="filename" value="meshes/Vejlby_sti_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_291" name="mesh-element_291">
+		<string name="filename" value="meshes/element_291.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Risskovstien_005" name="mesh-Risskovstien_005">
+		<string name="filename" value="meshes/Risskovstien_005.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_300" name="mesh-element_300">
+		<string name="filename" value="meshes/element_300.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_301" name="mesh-element_301">
+		<string name="filename" value="meshes/element_301.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_302" name="mesh-element_302">
+		<string name="filename" value="meshes/element_302.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_303" name="mesh-element_303">
+		<string name="filename" value="meshes/element_303.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_304" name="mesh-element_304">
+		<string name="filename" value="meshes/element_304.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_313" name="mesh-element_313">
+		<string name="filename" value="meshes/element_313.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_314" name="mesh-element_314">
+		<string name="filename" value="meshes/element_314.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_315" name="mesh-element_315">
+		<string name="filename" value="meshes/element_315.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_316" name="mesh-element_316">
+		<string name="filename" value="meshes/element_316.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_317" name="mesh-element_317">
+		<string name="filename" value="meshes/element_317.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_318" name="mesh-element_318">
+		<string name="filename" value="meshes/element_318.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_319" name="mesh-element_319">
+		<string name="filename" value="meshes/element_319.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_320" name="mesh-element_320">
+		<string name="filename" value="meshes/element_320.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Risskovstien_006" name="mesh-Risskovstien_006">
+		<string name="filename" value="meshes/Risskovstien_006.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_321" name="mesh-element_321">
+		<string name="filename" value="meshes/element_321.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_322" name="mesh-element_322">
+		<string name="filename" value="meshes/element_322.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Hovedstien_001" name="mesh-Hovedstien_001">
+		<string name="filename" value="meshes/Hovedstien_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_323" name="mesh-element_323">
+		<string name="filename" value="meshes/element_323.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Skovfogedvej_001" name="mesh-Skovfogedvej_001">
+		<string name="filename" value="meshes/Skovfogedvej_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Riis_sti_001" name="mesh-Riis_sti_001">
+		<string name="filename" value="meshes/Riis_sti_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_324" name="mesh-element_324">
+		<string name="filename" value="meshes/element_324.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Skovvangsvejsti_001" name="mesh-Skovvangsvejsti_001">
+		<string name="filename" value="meshes/Skovvangsvejsti_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Midterstien" name="mesh-Midterstien">
+		<string name="filename" value="meshes/Midterstien.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Vitus_Berings_Str_de" name="mesh-Vitus_Berings_Str_de">
+		<string name="filename" value="meshes/Vitus_Berings_Str_de.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_325" name="mesh-element_325">
+		<string name="filename" value="meshes/element_325.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_326" name="mesh-element_326">
+		<string name="filename" value="meshes/element_326.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_327" name="mesh-element_327">
+		<string name="filename" value="meshes/element_327.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_328" name="mesh-element_328">
+		<string name="filename" value="meshes/element_328.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_329" name="mesh-element_329">
+		<string name="filename" value="meshes/element_329.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_330" name="mesh-element_330">
+		<string name="filename" value="meshes/element_330.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_331" name="mesh-element_331">
+		<string name="filename" value="meshes/element_331.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_332" name="mesh-element_332">
+		<string name="filename" value="meshes/element_332.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_335" name="mesh-element_335">
+		<string name="filename" value="meshes/element_335.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_336" name="mesh-element_336">
+		<string name="filename" value="meshes/element_336.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_337" name="mesh-element_337">
+		<string name="filename" value="meshes/element_337.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_338" name="mesh-element_338">
+		<string name="filename" value="meshes/element_338.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_339" name="mesh-element_339">
+		<string name="filename" value="meshes/element_339.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlundsvej_001" name="mesh-Marienlundsvej_001">
+		<string name="filename" value="meshes/Marienlundsvej_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_180" name="mesh-element_180">
+		<string name="filename" value="meshes/element_180.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_181" name="mesh-element_181">
+		<string name="filename" value="meshes/element_181.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_187" name="mesh-element_187">
+		<string name="filename" value="meshes/element_187.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlundsvej_002" name="mesh-Marienlundsvej_002">
+		<string name="filename" value="meshes/Marienlundsvej_002.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_204" name="mesh-element_204">
+		<string name="filename" value="meshes/element_204.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_208" name="mesh-element_208">
+		<string name="filename" value="meshes/element_208.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Salonvejen_001" name="mesh-Salonvejen_001">
+		<string name="filename" value="meshes/Salonvejen_001.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_257" name="mesh-element_257">
+		<string name="filename" value="meshes/element_257.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_258" name="mesh-element_258">
+		<string name="filename" value="meshes/element_258.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_259" name="mesh-element_259">
+		<string name="filename" value="meshes/element_259.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_263" name="mesh-element_263">
+		<string name="filename" value="meshes/element_263.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_265" name="mesh-element_265">
+		<string name="filename" value="meshes/element_265.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_266" name="mesh-element_266">
+		<string name="filename" value="meshes/element_266.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_269" name="mesh-element_269">
+		<string name="filename" value="meshes/element_269.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_278" name="mesh-element_278">
+		<string name="filename" value="meshes/element_278.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_279" name="mesh-element_279">
+		<string name="filename" value="meshes/element_279.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-Marienlundsvej_004" name="mesh-Marienlundsvej_004">
+		<string name="filename" value="meshes/Marienlundsvej_004.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_298" name="mesh-element_298">
+		<string name="filename" value="meshes/element_298.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_210" name="mesh-element_210">
+		<string name="filename" value="meshes/element_210.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_211" name="mesh-element_211">
+		<string name="filename" value="meshes/element_211.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_229" name="mesh-element_229">
+		<string name="filename" value="meshes/element_229.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_189" name="mesh-element_189">
+		<string name="filename" value="meshes/element_189.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_191" name="mesh-element_191">
+		<string name="filename" value="meshes/element_191.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_247" name="mesh-element_247">
+		<string name="filename" value="meshes/element_247.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_284" name="mesh-element_284">
+		<string name="filename" value="meshes/element_284.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_285" name="mesh-element_285">
+		<string name="filename" value="meshes/element_285.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_286" name="mesh-element_286">
+		<string name="filename" value="meshes/element_286.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_287" name="mesh-element_287">
+		<string name="filename" value="meshes/element_287.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_288" name="mesh-element_288">
+		<string name="filename" value="meshes/element_288.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_289" name="mesh-element_289">
+		<string name="filename" value="meshes/element_289.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_290" name="mesh-element_290">
+		<string name="filename" value="meshes/element_290.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_292" name="mesh-element_292">
+		<string name="filename" value="meshes/element_292.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_293" name="mesh-element_293">
+		<string name="filename" value="meshes/element_293.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_294" name="mesh-element_294">
+		<string name="filename" value="meshes/element_294.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_295" name="mesh-element_295">
+		<string name="filename" value="meshes/element_295.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_296" name="mesh-element_296">
+		<string name="filename" value="meshes/element_296.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_297" name="mesh-element_297">
+		<string name="filename" value="meshes/element_297.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_305" name="mesh-element_305">
+		<string name="filename" value="meshes/element_305.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_306" name="mesh-element_306">
+		<string name="filename" value="meshes/element_306.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_307" name="mesh-element_307">
+		<string name="filename" value="meshes/element_307.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_308" name="mesh-element_308">
+		<string name="filename" value="meshes/element_308.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_309" name="mesh-element_309">
+		<string name="filename" value="meshes/element_309.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_310" name="mesh-element_310">
+		<string name="filename" value="meshes/element_310.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_311" name="mesh-element_311">
+		<string name="filename" value="meshes/element_311.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+	<shape type="ply" id="mesh-element_312" name="mesh-element_312">
+		<string name="filename" value="meshes/element_312.ply"/>
+		<ref id="mat-itu_concrete" name="bsdf"/>
+	</shape>
+
+<!-- Volumes -->
+
+</scene>

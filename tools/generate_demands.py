@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 import yaml
-
+import argparse
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
@@ -44,7 +44,14 @@ def scenario_user_counts(path: Path, expected_users: int) -> dict[str, int]:
 
 
 def main() -> None:
-    settings = ProjectConfig()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=PROJECT_ROOT / "config" / "baseline.yaml",
+    )
+    args = parser.parse_args()
+    settings = ProjectConfig(args.config)
 
     minimum = settings.demand_minimum_mbps
     maximum = settings.demand_maximum_mbps

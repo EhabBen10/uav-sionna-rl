@@ -27,6 +27,18 @@ ROUTE_COLLECTIONS = {
     "map.osm_roads_pedestrian": "pedestrian",
 }
 
+ROUTE_COLLECTIONS_forest= {
+    "map_12.osm_roads_unclassified": "unclassified",
+    "map_12.osm_roads_tertiary": "tertiary",
+    "map_12.osm_roads_residential": "residential",
+    "map_12.osm_paths_steps": "steps",
+    "map_12.osm_paths_cycleway": "cycleway",
+    "map_12.osm_paths_footway": "footway",
+    "map_12.osm_roads_service": "service",
+    "map_12.osm_roads_pedestrian": "pedestrian",
+}
+
+
 
 # STORAGE
 
@@ -37,7 +49,7 @@ route_id = 0
 
 # EXTRACT ALL CURVE ROUTES
 
-for collection_name, route_type in ROUTE_COLLECTIONS.items():
+for collection_name, route_type in ROUTE_COLLECTIONS_forest.items():
 
     collection = bpy.data.collections.get(collection_name)
 
