@@ -1,4 +1,5 @@
 """Compare stationary and one-step greedy movement on training scenarios."""
+
 import argparse
 import csv
 from pathlib import Path
@@ -10,12 +11,13 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from uav_rl.channel import SionnaChannel
+from uav_rl.channel_factory import create_channel
 from uav_rl.environment import UAVPositioningEnv
 from uav_rl.mobility import MobilityNetwork
 from uav_rl.scenarios import ScenarioDataset
 from uav_rl.scene import UAVScene
 from uav_rl.configuration import ProjectConfig
+
 
 def load_demands(path: Path, scenario_id: str, users: int) -> np.ndarray:
     values = {}
@@ -29,9 +31,7 @@ def load_demands(path: Path, scenario_id: str, users: int) -> np.ndarray:
                 values[user_id] = float(row["demand_mbps"])
 
     if set(values) != set(range(users)):
-        raise ValueError(
-            f"{scenario_id}: expected demand IDs 0–{users - 1}"
-        )
+        raise ValueError(f"{scenario_id}: expected demand IDs 0–{users - 1}")
 
     demands = np.array(
         [values[user_id] for user_id in range(users)],
@@ -43,7 +43,10 @@ def load_demands(path: Path, scenario_id: str, users: int) -> np.ndarray:
 
     return demands
 
-def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray, *, return_scores=False) -> tuple[int, float, int]:
+
+def choose_greedy_action(
+    env: UAVPositioningEnv, demands: np.ndarray, *, return_scores=False
+) -> tuple[int, float, int]:
     """Score feasible actions at currently observed user positions."""
     scene = env.uav_scene
     original = np.asarray(scene.get_uav_position(), dtype=float)
@@ -55,7 +58,7 @@ def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray, *, return_
     best_score = -float("inf")
     evaluations = 0
 
-    try: 
+    try:
         for action, direction in enumerate(env.ACTION_DIRECTIONS):
             candidate = original + env.movement_step * direction
 
@@ -64,25 +67,26 @@ def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray, *, return_
             if not scene.move_uav(candidate.tolist()):
                 raise RuntimeError("A feasiable candidate could not be set")
 
-            capacities = np.array([metric.rate_bps / 1e6 for metric in env.channel.evaluate()], dtype=float,)
+            capacities = np.array(
+                [metric.rate_bps / 1e6 for metric in env.channel.evaluate()],
+                dtype=float,
+            )
             evaluations += 1
 
-            # equale airtime is applied exactly once. 
+            # equale airtime is applied exactly once.
             service = capacities / env.airtime_divisor
             score = float(np.minimum(service / demands, 1.0).mean())
 
             if not np.isfinite(score):
-                raise RuntimeError(
-                    f"Non-finite score for action {action}: {score}"
-                )
+                raise RuntimeError(f"Non-finite score for action {action}: {score}")
 
             action_scores[action] = score
 
-            #strict comparison keeps action 0 ("stay") to stay if the other action does not gives improvments
+            # strict comparison keeps action 0 ("stay") to stay if the other action does not gives improvments
             if score > best_score:
                 best_action = action
                 best_score = score
-    finally: 
+    finally:
         if not scene.move_uav(original.tolist()):
             raise RuntimeError("Could not restore UAV position")
 
@@ -95,7 +99,10 @@ def choose_greedy_action(env: UAVPositioningEnv, demands: np.ndarray, *, return_
     # Existing baseline scripts still receive their original three values.
     return best_action, best_score, evaluations
 
-def make_environment(settings: ProjectConfig, dataset: ScenarioDataset) -> UAVPositioningEnv:
+
+def make_environment(
+    settings: ProjectConfig, dataset: ScenarioDataset
+) -> UAVPositioningEnv:
     scene_config = settings.scene
     uav_config = settings.uav
     first_manager = dataset.create_manager(dataset.scenario_ids[0])
@@ -105,25 +112,19 @@ def make_environment(settings: ProjectConfig, dataset: ScenarioDataset) -> UAVPo
         frequency_hz=scene_config["frequency_hz"],
         initial_altitude_m=uav_config["initial_altitude_m"],
         user_positions=first_manager.positions.tolist(),
-        building_bounds_path=settings.path(
-            scene_config["building_bounds_path"]
-        ),
+        building_bounds_path=settings.path(scene_config["building_bounds_path"]),
         minimum_altitude_m=uav_config["minimum_altitude_m"],
         maximum_altitude_m=uav_config["maximum_altitude_m"],
-        horizontal_clearance_m=uav_config[
-            "horizontal_clearance_m"
-        ],
-        vertical_clearance_m=uav_config[
-            "vertical_clearance_m"
-        ],
+        horizontal_clearance_m=uav_config["horizontal_clearance_m"],
+        vertical_clearance_m=uav_config["vertical_clearance_m"],
     )
     scene.load()
 
-    channel = SionnaChannel(
-        scene=scene.scene,
-        receivers=scene.users,
-        **settings.communication,
-        **settings.ray_tracing,
+    channel = create_channel(settings, scene)
+
+    print(
+        f"Evaluation channel: {type(channel).__name__}",
+        flush=True,
     )
 
     return UAVPositioningEnv(
@@ -139,7 +140,16 @@ def make_environment(settings: ProjectConfig, dataset: ScenarioDataset) -> UAVPo
         future_position_horizons_s=settings.future_position_horizons_s,
     )
 
-def metrics_from_service(scenario_id: str,controller: str, step: int, user_id: int, service_mbps: float, demand_mbps: float, action: int,) -> dict:
+
+def metrics_from_service(
+    scenario_id: str,
+    controller: str,
+    step: int,
+    user_id: int,
+    service_mbps: float,
+    demand_mbps: float,
+    action: int,
+) -> dict:
     satisfaction = min(service_mbps / demand_mbps, 1.0)
     return {
         "scenario_id": scenario_id,
@@ -154,16 +164,11 @@ def metrics_from_service(scenario_id: str,controller: str, step: int, user_id: i
         "unmet_mbps": max(demand_mbps - service_mbps, 0.0),
     }
 
+
 def summarize(rows: list[dict], time_step_s: float) -> dict:
-    satisfaction = np.array(
-        [row["satisfaction"] for row in rows]
-    )
-    fulfilled = np.array(
-        [row["fulfilled"] for row in rows]
-    )
-    unmet = np.array(
-        [row["unmet_mbps"] for row in rows]
-    )
+    satisfaction = np.array([row["satisfaction"] for row in rows])
+    fulfilled = np.array([row["fulfilled"] for row in rows])
+    unmet = np.array([row["unmet_mbps"] for row in rows])
 
     minimum_by_step = {}
     all_fulfilled_by_step = {}
@@ -174,22 +179,20 @@ def summarize(rows: list[dict], time_step_s: float) -> dict:
             minimum_by_step.get(step, 1.0),
             row["satisfaction"],
         )
-        all_fulfilled_by_step[step] = (
-            all_fulfilled_by_step.get(step, True)
-            and bool(row["fulfilled"])
+        all_fulfilled_by_step[step] = all_fulfilled_by_step.get(step, True) and bool(
+            row["fulfilled"]
         )
 
     return {
         "mean_satisfaction": float(satisfaction.mean()),
-        "mean_timestep_minimum": float(
-            np.mean(list(minimum_by_step.values()))
-        ),
+        "mean_timestep_minimum": float(np.mean(list(minimum_by_step.values()))),
         "fulfillment_fraction": float(fulfilled.mean()),
         "all_users_fulfilled_fraction": float(
             np.mean(list(all_fulfilled_by_step.values()))
         ),
         "unmet_Mbit": float(unmet.sum() * time_step_s),
     }
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -200,13 +203,10 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-
     settings = ProjectConfig()
     scenario_dir = settings.scenarios_directory
 
-    network = MobilityNetwork.from_csv(
-        settings.mobility_routes_path
-    )
+    network = MobilityNetwork.from_csv(settings.mobility_routes_path)
     dataset = ScenarioDataset(
         csv_path=settings.scenario_csv("train"),
         demands_path=settings.demands_csv("train"),
@@ -220,7 +220,7 @@ def main() -> None:
     demands = dataset.demands[args.scenario].copy()
     # Read stationary service for this exact training scenario.
     stationary = []
-    stationary_path = (settings.calibration_directory / "user_service.csv")
+    stationary_path = settings.calibration_directory / "user_service.csv"
 
     with stationary_path.open(newline="", encoding="utf-8") as file:
         for row in csv.DictReader(file):
@@ -240,10 +240,7 @@ def main() -> None:
                 )
             )
 
-    expected_rows = (
-        settings.maximum_steps
-        * settings.number_of_users
-    )
+    expected_rows = settings.maximum_steps * settings.number_of_users
     if len(stationary) != expected_rows:
         raise RuntimeError(
             f"Stationary recording has {len(stationary)} rows; "
@@ -260,9 +257,7 @@ def main() -> None:
     channel_evaluations = 0
 
     for _ in range(env.max_steps):
-        action, predicted_score, evaluations = (
-            choose_greedy_action(env, demands)
-        )
+        action, predicted_score, evaluations = choose_greedy_action(env, demands)
         channel_evaluations += evaluations
 
         _, _, terminated, truncated, info = env.step(action)
@@ -296,19 +291,16 @@ def main() -> None:
 
     if len(greedy) != expected_rows:
         raise RuntimeError(
-            f"Greedy recording has {len(greedy)} rows; "
-            f"expected {expected_rows}"
+            f"Greedy recording has {len(greedy)} rows; " f"expected {expected_rows}"
         )
 
-    output_dir = (settings.movement_pilot_directory / args.scenario)
+    output_dir = settings.movement_pilot_directory / args.scenario
     output_dir.mkdir(parents=True, exist_ok=True)
 
     rows = stationary + greedy
     output_path = output_dir / "user_results.csv"
 
-    with output_path.open(
-        "w", newline="", encoding="utf-8"
-    ) as file:
+    with output_path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(
             file,
             fieldnames=list(rows[0]),
@@ -319,19 +311,10 @@ def main() -> None:
     summary = {
         "scenario_id": args.scenario,
         "demand_mbps_by_user": demands.tolist(),
-        "stationary": summarize(
-            stationary, env.time_step_s
-        ),
-        "greedy": summarize(
-            greedy, env.time_step_s
-        ),
-        "greedy_channel_evaluations": (
-            channel_evaluations
-        ),
-        "greedy_rule": (
-            "one-step mean satisfaction using current "
-            "user positions"
-        ),
+        "stationary": summarize(stationary, env.time_step_s),
+        "greedy": summarize(greedy, env.time_step_s),
+        "greedy_channel_evaluations": (channel_evaluations),
+        "greedy_rule": ("one-step mean satisfaction using current " "user positions"),
     }
 
     (output_dir / "summary.yaml").write_text(

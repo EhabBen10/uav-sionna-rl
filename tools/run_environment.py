@@ -10,7 +10,7 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 sys.path.insert(0, str(SOURCE_ROOT))
 
 from uav_rl.agent import DQNAgent
-from uav_rl.channel import SionnaChannel
+from uav_rl.channel_factory import create_channel
 from uav_rl.environment import UAVPositioningEnv
 from uav_rl.scene import UAVScene
 from uav_rl.trainer import DQNTrainer
@@ -18,6 +18,7 @@ from uav_rl.experiment import ExperimentManager
 from uav_rl.mobility import MobilityNetwork
 from uav_rl.scenarios import ScenarioDataset, SingleUserDataset
 from uav_rl.configuration import ProjectConfig
+
 
 def prefill_greedy_replay(agent, trainer, settings, train_scenario_ids):
     options = settings.training.get("greedy_prefill", {})
@@ -35,8 +36,14 @@ def prefill_greedy_replay(agent, trainer, settings, train_scenario_ids):
         raise ValueError("Prefill should run once, on empty replay memory.")
 
     required = (
-        "states", "actions", "rewards", "next_states",
-        "dones", "masks", "next_masks", "scenario_ids",
+        "states",
+        "actions",
+        "rewards",
+        "next_states",
+        "dones",
+        "masks",
+        "next_masks",
+        "scenario_ids",
     )
 
     with np.load(path, allow_pickle=False) as archive:
@@ -103,14 +110,13 @@ def prefill_greedy_replay(agent, trainer, settings, train_scenario_ids):
             next_state=data["next_states"][i].copy(),
             done=bool(data["dones"][i]),
             next_action_mask=(
-                data["next_masks"][i]
-                if trainer.action_masking
-                else None
+                data["next_masks"][i] if trainer.action_masking else None
             ),
         )
 
     print(f"Loaded {count} greedy transitions from {path}", flush=True)
     return count
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -146,13 +152,9 @@ def main() -> None:
             "training.validation_scenarios_per_configuration "
             "must be a positive integer."
         )
-    building_bounds_path = settings.path(
-        scene_config["building_bounds_path"]
-    )
+    building_bounds_path = settings.path(scene_config["building_bounds_path"])
 
-    network = MobilityNetwork.from_csv(
-        settings.mobility_routes_path
-    )
+    network = MobilityNetwork.from_csv(settings.mobility_routes_path)
 
     datasets = {
         split: ScenarioDataset(
@@ -169,9 +171,7 @@ def main() -> None:
             split: SingleUserDataset(
                 original=dataset,
                 user_index=settings.selected_user_index,
-                preserve_original_uav_start=(
-                    settings.preserve_original_uav_start
-                ),
+                preserve_original_uav_start=(settings.preserve_original_uav_start),
             )
             for split, dataset in datasets.items()
         }
@@ -204,27 +204,11 @@ def main() -> None:
     uav_scene.load()
 
     # 2. Channel
-    channel = SionnaChannel(
-        scene=uav_scene.scene,
-        receivers=uav_scene.users,
-        transmit_power_dbm=communication_config["transmit_power_dbm"],
-        bandwidth_hz=communication_config["bandwidth_hz"],
-        temperature_k=communication_config["temperature_k"],
-        noise_figure_db=communication_config["noise_figure_db"],
-        num_subcarriers=communication_config["num_subcarriers"],
-        max_depth=ray_tracing_config["max_depth"],
-        los=ray_tracing_config["los"],
-        specular_reflection=ray_tracing_config[
-            "specular_reflection"
-        ],
-        diffuse_reflection=ray_tracing_config[
-            "diffuse_reflection"
-        ],
-        refraction=ray_tracing_config["refraction"],
-        samples_per_src=ray_tracing_config["samples_per_src"],
-        max_num_paths_per_src=ray_tracing_config[
-            "max_num_paths_per_src"
-        ],
+    channel = create_channel(settings, uav_scene)
+
+    print(
+        f"Training/validation channel: {type(channel).__name__}",
+        flush=True,
     )
 
     # 3. Environment
@@ -273,7 +257,7 @@ def main() -> None:
         mini_batch_size=training_config["batch_size"],
         target_sync_rate=training_config["target_sync_rate"],
         hidden_layers=training_config.get("hidden_layers", 1),
-        double_dqn=training_config.get("double_dqn", False)
+        double_dqn=training_config.get("double_dqn", False),
     )
 
     trainer = DQNTrainer(
@@ -282,7 +266,7 @@ def main() -> None:
         num_episodes=training_config["episodes"],
         action_masking=training_config.get("action_masking", False),
         seed=settings.seed,
-        replay_warmup_size=training_config["replay_warmup"]
+        replay_warmup_size=training_config["replay_warmup"],
     )
 
     # loaded = prefill_greedy_replay(
@@ -307,10 +291,7 @@ def main() -> None:
         movers = datasets["validation"].scenarios[scenario_id]
 
         group_configuration = "+".join(
-            str(size)
-            for size in sorted(
-                mover["number_of_users"] for mover in movers
-            )
+            str(size) for size in sorted(mover["number_of_users"] for mover in movers)
         )
 
         validation_scenarios_by_configuration.setdefault(
@@ -322,10 +303,7 @@ def main() -> None:
         config["mobility_generation"]["group_configurations"]
     )
 
-    if (
-        len(validation_scenarios_by_configuration)
-        != expected_configuration_count
-    ):
+    if len(validation_scenarios_by_configuration) != expected_configuration_count:
         raise ValueError(
             f"Expected {expected_configuration_count} validation "
             "configurations, found "
@@ -338,12 +316,8 @@ def main() -> None:
     selected_validation_scenario_ids = []
     validation_subset_rows = []
 
-    for group_configuration in sorted(
-        validation_scenarios_by_configuration
-    ):
-        scenario_ids = validation_scenarios_by_configuration[
-            group_configuration
-        ].copy()
+    for group_configuration in sorted(validation_scenarios_by_configuration):
+        scenario_ids = validation_scenarios_by_configuration[group_configuration].copy()
         validation_rng.shuffle(scenario_ids)
 
         if len(scenario_ids) < validation_scenarios_per_configuration:
@@ -354,10 +328,12 @@ def main() -> None:
 
         for scenario_id in scenario_ids[:validation_scenarios_per_configuration]:
             selected_validation_scenario_ids.append(scenario_id)
-            validation_subset_rows.append({
-                "scenario_id": scenario_id,
-                "group_configuration": group_configuration,
-            })
+            validation_subset_rows.append(
+                {
+                    "scenario_id": scenario_id,
+                    "group_configuration": group_configuration,
+                }
+            )
 
     experiment.append_csv_rows(
         "validation_subset.csv",
@@ -365,13 +341,11 @@ def main() -> None:
     )
 
     print(
-        "Fixed validation subset: "
-        f"{len(selected_validation_scenario_ids)} scenarios"
+        "Fixed validation subset: " f"{len(selected_validation_scenario_ids)} scenarios"
     )
     for row in validation_subset_rows:
         print(
-            f"  {row['scenario_id']} | "
-            f"configuration={row['group_configuration']}"
+            f"  {row['scenario_id']} | " f"configuration={row['group_configuration']}"
         )
 
     validation_interval = 100
@@ -383,28 +357,25 @@ def main() -> None:
         # Save every training episode immediately.
         experiment.append_training_metrics(training_metrics)
         experiment.append_csv_rows(
-        "training_diagnostics.csv",
-        [{
-            "episode": training_metrics["episode"],
-            **agent.get_diagnostics(),
-        }],
-)
+            "training_diagnostics.csv",
+            [
+                {
+                    "episode": training_metrics["episode"],
+                    **agent.get_diagnostics(),
+                }
+            ],
+        )
 
         episode = training_metrics["episode"]
 
-        if (
-            episode % validation_interval != 0
-            and episode != trainer.num_episodes
-        ):
+        if episode % validation_interval != 0 and episode != trainer.num_episodes:
             return
 
         checkpoint_file = f"checkpoint_episode_{episode:04d}.pt"
 
         checkpoint_metadata = {
             "training_episode": episode,
-            "total_training_steps": (
-                training_metrics["total_training_steps"]
-            ),
+            "total_training_steps": (training_metrics["total_training_steps"]),
             "checkpoint_file": checkpoint_file,
         }
 
@@ -457,18 +428,12 @@ def main() -> None:
 
             experiment.append_csv_rows(
                 "validation_uav_trajectory.csv",
-                [
-                    {**trajectory_metadata, **row}
-                    for row in result["uav_trajectory"]
-                ],
+                [{**trajectory_metadata, **row} for row in result["uav_trajectory"]],
             )
 
             experiment.append_csv_rows(
                 "validation_user_trajectory.csv",
-                [
-                    {**trajectory_metadata, **row}
-                    for row in result["user_trajectory"]
-                ],
+                [{**trajectory_metadata, **row} for row in result["user_trajectory"]],
             )
 
             all_decision_times.extend(
@@ -496,14 +461,12 @@ def main() -> None:
             "mean_timestep_minimum",
             "distance_traveled_m",
         ):
-            checkpoint_summary[metric] = float(np.mean([
-                row[metric] for row in scenario_summaries
-            ]))
+            checkpoint_summary[metric] = float(
+                np.mean([row[metric] for row in scenario_summaries])
+            )
 
         # Pool individual decisions for the overall timing statistics.
-        checkpoint_summary["mean_decision_time_ms"] = float(
-            np.mean(all_decision_times)
-        )
+        checkpoint_summary["mean_decision_time_ms"] = float(np.mean(all_decision_times))
         checkpoint_summary["p95_decision_time_ms"] = float(
             np.percentile(all_decision_times, 95)
         )

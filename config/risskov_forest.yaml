@@ -9,7 +9,7 @@ uav:
   maximum_altitude_m: 122.0
   horizontal_clearance_m: 5.0
   vertical_clearance_m: 5.0
-  movement_step_m: 10.0
+  movement_step_m: 5.0
 
 simulation:
   duration_s: 300.0
@@ -57,7 +57,7 @@ experiment:
   name: risskov_forest_300s_seed41
   output_root: outputs
   seed: 41
-  id: 500ep_2layers_masked_lr0001_rm50k_10mstep_4terminalsamples
+  id: urban_policy_in_forest
 
 training:
   hidden_layers: 2  # 22 -> 256 -> 256 -> 7; use 1 for the original network.

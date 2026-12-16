@@ -9,7 +9,7 @@ uav:
   maximum_altitude_m: 122.0
   horizontal_clearance_m: 5.0
   vertical_clearance_m: 5.0
-  movement_step_m: 10.0
+  movement_step_m: 5.0
 
 simulation:
   duration_s: 300.0

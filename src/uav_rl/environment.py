@@ -1,9 +1,10 @@
 import numpy as np
 import gymnasium as gym
 
-from uav_rl.channel import SionnaChannel
+from uav_rl.channel import AlHouraniChannel, SionnaChannel
 from uav_rl.scene import UAVScene
 from uav_rl.scenarios import ScenarioDataset
+
 
 class UAVPositioningEnv(gym.Env):
 
@@ -21,18 +22,19 @@ class UAVPositioningEnv(gym.Env):
         dtype=np.float32,
     )
 
-    def __init__(self,
-                uav_scene: UAVScene,
-                channel: SionnaChannel,
-                scenarios: ScenarioDataset,
-                movement_step: float = 5.0,
-                max_steps: int = 200,
-                time_step_s: float = 1.0,
-                demand_minimum_mbps: float = 22.62,
-                demand_maximum_mbps: float = 42.57,
-                future_position_horizons_s: tuple[float, ...] = (),
-                airtime_divisor: int | None = None,
-                 ) -> None:
+    def __init__(
+        self,
+        uav_scene: UAVScene,
+        channel: SionnaChannel | AlHouraniChannel,
+        scenarios: ScenarioDataset,
+        movement_step: float = 5.0,
+        max_steps: int = 200,
+        time_step_s: float = 1.0,
+        demand_minimum_mbps: float = 22.62,
+        demand_maximum_mbps: float = 42.57,
+        future_position_horizons_s: tuple[float, ...] = (),
+        airtime_divisor: int | None = None,
+    ) -> None:
         super().__init__()
         self.uav_scene = uav_scene
         self.channel = channel
@@ -42,7 +44,9 @@ class UAVPositioningEnv(gym.Env):
             type(airtime_divisor) is not int or airtime_divisor < 1
         ):
             raise ValueError("airtime_divisor must be null or a positive integer.")
-        self.airtime_divisor = self.num_users if airtime_divisor is None else airtime_divisor
+        self.airtime_divisor = (
+            self.num_users if airtime_divisor is None else airtime_divisor
+        )
 
         self.scenarios = scenarios
         self.mobility_manager = None
@@ -50,15 +54,17 @@ class UAVPositioningEnv(gym.Env):
         self.user_demands_mbps: np.ndarray | None = None
         self.demand_minimum_mbps = float(demand_minimum_mbps)
         self.demand_maximum_mbps = float(demand_maximum_mbps)
-        if not (np.isfinite(self.demand_minimum_mbps)
-                and np.isfinite(self.demand_maximum_mbps)
-                and 0 < self.demand_minimum_mbps < self.demand_maximum_mbps):
+        if not (
+            np.isfinite(self.demand_minimum_mbps)
+            and np.isfinite(self.demand_maximum_mbps)
+            and 0 < self.demand_minimum_mbps < self.demand_maximum_mbps
+        ):
             raise ValueError("Demand bounds must be finite, positive, and increasing.")
         self.time_step_s = float(time_step_s)
 
-        if(not np.isfinite(time_step_s) or self.time_step_s <= 0):
+        if not np.isfinite(time_step_s) or self.time_step_s <= 0:
             raise ValueError("time_step_s must be positive and finite")
-        
+
         if self.num_users != scenarios.number_of_users:
             raise ValueError("Scene reciver vount must match scenario user count")
 
@@ -70,13 +76,21 @@ class UAVPositioningEnv(gym.Env):
 
         self.current_step = 0
 
-        self.future_position_horizons_s = tuple(float(h) for h in future_position_horizons_s)
+        self.future_position_horizons_s = tuple(
+            float(h) for h in future_position_horizons_s
+        )
         if any(not np.isfinite(h) or h <= 0 for h in self.future_position_horizons_s):
-            raise ValueError("Future position horizons must be finite positive seconds.")
+            raise ValueError(
+                "Future position horizons must be finite positive seconds."
+            )
 
         # Observation: UAV xyz, user xy pairs, user demands, time,
         # then user xy pairs for each future horizon (in configured order).
-        observation_size = 4 + 3 * self.num_users + 2 * self.num_users * len(self.future_position_horizons_s)
+        observation_size = (
+            4
+            + 3 * self.num_users
+            + 2 * self.num_users * len(self.future_position_horizons_s)
+        )
 
         self.scene_bounds = self.uav_scene.get_scene_bounds()
         # Define what the agent can observe
@@ -86,11 +100,15 @@ class UAVPositioningEnv(gym.Env):
             shape=(observation_size,),
             dtype=np.float32,
         )
+
     @staticmethod
-    def _normalize_value(value: float, minimum: float, maximum: float,) -> float:
+    def _normalize_value(
+        value: float,
+        minimum: float,
+        maximum: float,
+    ) -> float:
         if maximum <= minimum:
-            raise ValueError(
-            "Normalization maximum must be greater than minimum.")
+            raise ValueError("Normalization maximum must be greater than minimum.")
         return 2.0 * (value - minimum) / (maximum - minimum) - 1.0
 
     # a helper method that translates the environment’s internal state into the observation format
@@ -101,16 +119,30 @@ class UAVPositioningEnv(gym.Env):
     #     300, 20          ← User 3
     # ]
     def _get_obs(self) -> np.ndarray:
-        uav_position = np.asarray(self.uav_scene.get_uav_position(),dtype=np.float32,)
-        user_positions = np.asarray(self.uav_scene.get_user_positions(),dtype=np.float32,)
+        uav_position = np.asarray(
+            self.uav_scene.get_uav_position(),
+            dtype=np.float32,
+        )
+        user_positions = np.asarray(
+            self.uav_scene.get_user_positions(),
+            dtype=np.float32,
+        )
 
         bounds = self.scene_bounds
 
         uav_normalized = np.array(
             [
-                self._normalize_value(uav_position[0], bounds["x_min"], bounds["x_max"]),
-                self._normalize_value(uav_position[1], bounds["y_min"], bounds["y_max"]),
-                self._normalize_value(uav_position[2], self.uav_scene.minimum_altitude_m, self.uav_scene.maximum_altitude_m),
+                self._normalize_value(
+                    uav_position[0], bounds["x_min"], bounds["x_max"]
+                ),
+                self._normalize_value(
+                    uav_position[1], bounds["y_min"], bounds["y_max"]
+                ),
+                self._normalize_value(
+                    uav_position[2],
+                    self.uav_scene.minimum_altitude_m,
+                    self.uav_scene.maximum_altitude_m,
+                ),
             ],
             dtype=np.float32,
         )
@@ -118,24 +150,29 @@ class UAVPositioningEnv(gym.Env):
 
         for user_position in user_positions:
             user_normalized.append(
-                self._normalize_value(user_position[0], bounds["x_min"], bounds["x_max"])
+                self._normalize_value(
+                    user_position[0], bounds["x_min"], bounds["x_max"]
+                )
             )
             user_normalized.append(
-                self._normalize_value(user_position[1], bounds["y_min"], bounds["y_max"])
+                self._normalize_value(
+                    user_position[1], bounds["y_min"], bounds["y_max"]
+                )
             )
 
-        time_normalized = (2.0 * self.current_step / self.max_steps - 1.0)
+        time_normalized = 2.0 * self.current_step / self.max_steps - 1.0
 
         demand_normalized = np.array(
-        [
-            self._normalize_value(
-                demand,
-                self.demand_minimum_mbps,
-                self.demand_maximum_mbps,
-            )
-            for demand in self.user_demands_mbps
-        ],
-        dtype=np.float32,)
+            [
+                self._normalize_value(
+                    demand,
+                    self.demand_minimum_mbps,
+                    self.demand_maximum_mbps,
+                )
+                for demand in self.user_demands_mbps
+            ],
+            dtype=np.float32,
+        )
 
         observation = np.concatenate(
             [
@@ -145,15 +182,20 @@ class UAVPositioningEnv(gym.Env):
                     dtype=np.float32,
                 ),
                 demand_normalized,
-                np.asarray([time_normalized], dtype=np.float32,),
+                np.asarray(
+                    [time_normalized],
+                    dtype=np.float32,
+                ),
             ]
         ).astype(np.float32)
 
         if self.future_position_horizons_s:
-            future_xy = np.stack([
-                self.mobility_manager.positions_after(horizon_s)[:, :2]
-                for horizon_s in self.future_position_horizons_s
-            ])
+            future_xy = np.stack(
+                [
+                    self.mobility_manager.positions_after(horizon_s)[:, :2]
+                    for horizon_s in self.future_position_horizons_s
+                ]
+            )
             # Same scene-bound normalization as current user positions.
             future_xy[:, :, 0] = self._normalize_value(
                 future_xy[:, :, 0], bounds["x_min"], bounds["x_max"]
@@ -161,21 +203,27 @@ class UAVPositioningEnv(gym.Env):
             future_xy[:, :, 1] = self._normalize_value(
                 future_xy[:, :, 1], bounds["y_min"], bounds["y_max"]
             )
-            observation = np.concatenate(
-                [observation, future_xy.ravel()]
-            ).astype(np.float32)
-
-        if not self.observation_space.contains(observation):
-            raise ValueError(
-                f"Observation outside declared space: {observation}"
+            observation = np.concatenate([observation, future_xy.ravel()]).astype(
+                np.float32
             )
 
+        if not self.observation_space.contains(observation):
+            raise ValueError(f"Observation outside declared space: {observation}")
+
         return observation
-    
-    def _get_info(self, metrics=None, reward: float = 0.0, movement_valid: bool = True) -> dict:
-        user_positions = np.asarray(self.uav_scene.get_user_positions(),dtype=np.float32,)
+
+    def _get_info(
+        self, metrics=None, reward: float = 0.0, movement_valid: bool = True
+    ) -> dict:
+        user_positions = np.asarray(
+            self.uav_scene.get_user_positions(),
+            dtype=np.float32,
+        )
         info = {
-            "uav_position": np.asarray( self.uav_scene.get_uav_position(), dtype=np.float32,),
+            "uav_position": np.asarray(
+                self.uav_scene.get_uav_position(),
+                dtype=np.float32,
+            ),
             "user_positions": user_positions,
             "step": self.current_step,
             "reward": reward,
@@ -199,13 +247,15 @@ class UAVPositioningEnv(gym.Env):
                 self.user_demands_mbps - service_mbps, 0.0
             ).tolist()
 
-            info["snr_db"] = [
-                metric.snr_db for metric in metrics
-            ]
+            info["snr_db"] = [metric.snr_db for metric in metrics]
 
         return info
 
-    def reset(self,seed=None, options=None,):
+    def reset(
+        self,
+        seed=None,
+        options=None,
+    ):
         """Reset positions, optionally measuring service before the first action."""
         super().reset(seed=seed)
         options = options or {}
@@ -214,16 +264,12 @@ class UAVPositioningEnv(gym.Env):
         if scenario_id is None:
             scenario_id = self.scenarios.sample_id(self.np_random)
 
-        self.mobility_manager = self.scenarios.create_manager(
-            scenario_id
-        )
+        self.mobility_manager = self.scenarios.create_manager(scenario_id)
         self.scenario_id = scenario_id
         self.user_demands_mbps = self.scenarios.demands[scenario_id].copy()
         self.current_step = 0
 
-        self.uav_scene.set_user_positions(
-            self.mobility_manager.positions
-        )
+        self.uav_scene.set_user_positions(self.mobility_manager.positions)
         reference_positions = getattr(
             self.scenarios,
             "initial_reference_positions",
@@ -249,17 +295,23 @@ class UAVPositioningEnv(gym.Env):
     def get_action_mask(self) -> np.ndarray:
         """Check candidate positions without moving the UAV or ray tracing."""
         position = np.asarray(self.uav_scene.get_uav_position(), dtype=np.float32)
-        return np.array([
-            self.uav_scene.is_valid_uav_position(
-                position + self.movement_step * direction
-            )
-            for direction in self.ACTION_DIRECTIONS
-        ], dtype=bool)
+        return np.array(
+            [
+                self.uav_scene.is_valid_uav_position(
+                    position + self.movement_step * direction
+                )
+                for direction in self.ACTION_DIRECTIONS
+            ],
+            dtype=bool,
+        )
 
     def _apply_action(self, action: int) -> bool:
         direction = self.ACTION_DIRECTIONS[action]
-        current_position = np.asarray(self.uav_scene.get_uav_position(),dtype=np.float32,)
-        new_position = (current_position + self.movement_step * direction)
+        current_position = np.asarray(
+            self.uav_scene.get_uav_position(),
+            dtype=np.float32,
+        )
+        new_position = current_position + self.movement_step * direction
         return self.uav_scene.move_uav(new_position)
 
     # Mean demand satisfaction using the configured airtime share.
@@ -285,9 +337,7 @@ class UAVPositioningEnv(gym.Env):
         # Move the UAV and users during this simulation timestep.
         movement_valid = self._apply_action(action)
 
-        positions = self.mobility_manager.advance(
-            self.time_step_s
-        )
+        positions = self.mobility_manager.advance(self.time_step_s)
         self.uav_scene.set_user_positions(positions)
 
         # Evaluate links after both UAV and users have moved.
