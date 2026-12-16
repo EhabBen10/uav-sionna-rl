@@ -26,8 +26,8 @@ from pilot_movement import choose_greedy_action, make_environment
 
 METHOD = "dqn"  # "stationary", "greedy", or "dqn"; --method overrides this.
 DQN_CHECKPOINT = (
-    PROJECT_ROOT / "outputs" / "demand_300s_seed41" / "dqn"
-    / "500ep_2layers_masked_lr0001_rm50k_10mstep" / "best_checkpoint.pt"
+    PROJECT_ROOT / "outputs" / "risskov_forest_300s_seed41" / "dqn"
+    / "1000ep_2layers_masked_lr0001_rm50k" / "best_checkpoint.pt"
 )
 
 
@@ -61,10 +61,8 @@ def main() -> None:
     parser.add_argument("--method", choices=["stationary", "greedy", "dqn"], default=METHOD)
     parser.add_argument("--checkpoint", type=Path, default=DQN_CHECKPOINT)
     parser.add_argument("--config", type=Path, help="Configuration for stationary/greedy evaluation.")
-    parser.add_argument("--split", choices=["train", "validation", "test"], default="validation")
+    parser.add_argument("--split", choices=["train", "validation", "test"], default="test")
     args = parser.parse_args()
-    if args.method == "dqn" and args.config is not None:
-        parser.error("DQN evaluation uses its checkpoint config; omit --config.")
     method = args.method
 
     checkpoint = None
@@ -76,7 +74,11 @@ def main() -> None:
         checkpoint = torch.load(
             io.BytesIO(checkpoint_bytes), map_location="cpu", weights_only=True,
         )
-        settings = ProjectConfig(checkpoint_path.parent / "config.yaml")
+        settings = ProjectConfig(
+            args.config
+            if args.config is not None
+            else checkpoint_path.parent / "config.yaml"
+        )
         print(
             f"DQN checkpoint: {checkpoint_path}\n"
             f"Training episode: {checkpoint.get('training_episode', 'unknown')} | "

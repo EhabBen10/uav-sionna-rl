@@ -9,7 +9,7 @@ uav:
   maximum_altitude_m: 122.0
   horizontal_clearance_m: 5.0
   vertical_clearance_m: 5.0
-  movement_step_m: 10.0
+  movement_step_m: 5.0
 
 simulation:
   duration_s: 300.0
@@ -54,10 +54,10 @@ ray_tracing:
   refraction: true
 
 experiment:
-  name: demand_300s_seed41
+  name: 6_user_urban_env
   output_root: outputs
   seed: 41
-  id: 500ep_2layers_masked_lr0001_rm50k_10mstep_4terminalsamples
+  id: forest_policy_in_urban
 
 training:
   hidden_layers: 2  # 22 -> 256 -> 256 -> 7; use 1 for the original network.

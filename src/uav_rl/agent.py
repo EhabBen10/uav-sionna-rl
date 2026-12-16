@@ -8,14 +8,8 @@ from uav_rl.experience_replay import ReplayMemory
 
 
 class DQNAgent:
-#How big is the state?
-# How many actions are there?
-# How fast should it learn?
-# How much does it value future reward?
-# How much should it explore?
-# How large is its replay memory?
-# How often should it update the target network?
-    def __init__(self,
+    def __init__(
+        self,
         observation_size: int,
         num_actions: int,
         learning_rate: float,
@@ -27,7 +21,8 @@ class DQNAgent:
         mini_batch_size: int,
         target_sync_rate: int,
         hidden_layers: int = 1,
-        double_dqn: bool = False,) -> None:
+        double_dqn: bool = False,
+    ) -> None:
 
         self.observation_size = observation_size
         self.num_actions = num_actions
@@ -44,8 +39,12 @@ class DQNAgent:
         self.epsilon = epsilon_start
         self.reset_diagnostics()
 
-        self.policy_dqn = DQN(self.observation_size, self.num_actions, hidden_layers=hidden_layers)
-        self.target_dqn = DQN(self.observation_size, self.num_actions, hidden_layers=hidden_layers)
+        self.policy_dqn = DQN(
+            self.observation_size, self.num_actions, hidden_layers=hidden_layers
+        )
+        self.target_dqn = DQN(
+            self.observation_size, self.num_actions, hidden_layers=hidden_layers
+        )
 
         # Start both networks with the same weights.
         self.target_dqn.load_state_dict(self.policy_dqn.state_dict())
@@ -69,11 +68,14 @@ class DQNAgent:
             return np.ones(self.num_actions, dtype=bool)
         mask = np.asarray(action_mask, dtype=bool)
         if mask.shape != (self.num_actions,) or not mask.any():
-            raise ValueError("Action mask must contain one entry per action and allow at least one action.")
+            raise ValueError(
+                "Action mask must contain one entry per action and allow at least one action."
+            )
         return mask.copy()
 
-    def select_action(self, state: np.ndarray, training: bool = True,
-                      action_mask=None) -> tuple[int, bool]:
+    def select_action(
+        self, state: np.ndarray, training: bool = True, action_mask=None
+    ) -> tuple[int, bool]:
         mask = self._checked_mask(action_mask)
 
         if training and random.random() < self.epsilon:
@@ -117,18 +119,30 @@ class DQNAgent:
         if len(self.replay_memory) < self.mini_batch_size:
             return None
 
-        mini_batch = self.replay_memory.sample(
-            self.mini_batch_size,
-            terminal_count=4,
+        mini_batch = self.replay_memory.sample(self.mini_batch_size)
+
+        states, actions, rewards, next_states, dones, next_masks = zip(*mini_batch)
+
+        states = torch.tensor(
+            np.array(states),
+            dtype=torch.float32,
         )
-
-        (states, actions, rewards, next_states, dones, next_masks) = zip(*mini_batch)
-
-        states = torch.tensor(np.array(states),dtype=torch.float32,)
-        actions = torch.tensor(actions, dtype=torch.int64,)
-        rewards = torch.tensor(rewards,dtype=torch.float32,)
-        next_states = torch.tensor(np.array(next_states),dtype=torch.float32,)
-        dones = torch.tensor(dones,dtype=torch.float32,)
+        actions = torch.tensor(
+            actions,
+            dtype=torch.int64,
+        )
+        rewards = torch.tensor(
+            rewards,
+            dtype=torch.float32,
+        )
+        next_states = torch.tensor(
+            np.array(next_states),
+            dtype=torch.float32,
+        )
+        dones = torch.tensor(
+            dones,
+            dtype=torch.float32,
+        )
 
         # Q(s, a) predicted by the online network.
         current_q = (
@@ -158,26 +172,16 @@ class DQNAgent:
                 )
 
                 # Target network evaluates that selected action.
-                next_q = (
-                    next_target_values
-                    .gather(dim=1, index=next_actions)
-                    .squeeze(1)
-                )
+                next_q = next_target_values.gather(dim=1, index=next_actions).squeeze(1)
             else:
                 # Original DQN calculation.
                 next_q = (
-                    next_target_values
-                    .masked_fill(~next_masks_tensor, -torch.inf)
+                    next_target_values.masked_fill(~next_masks_tensor, -torch.inf)
                     .max(dim=1)
                     .values
                 )
-                
-            target_q = (
-                rewards
-                + (1.0 - dones)
-                * self.discount_factor
-                * next_q
-            )
+
+            target_q = rewards + (1.0 - dones) * self.discount_factor * next_q
             absolute_td_error = (current_q - target_q).abs()
             terminal_mask = dones.bool()
 
@@ -188,9 +192,7 @@ class DQNAgent:
             d["td_error_sum"] += absolute_td_error.sum().item()
 
             d["terminal_sample_count"] += terminal_mask.sum().item()
-            d["terminal_td_error_sum"] += (
-                absolute_td_error[terminal_mask].sum().item()
-            )
+            d["terminal_td_error_sum"] += absolute_td_error[terminal_mask].sum().item()
 
         loss = self.loss_fn(
             current_q,
@@ -217,9 +219,7 @@ class DQNAgent:
         self.step_count += 1
 
         if self.step_count >= self.target_sync_rate:
-            self.target_dqn.load_state_dict(
-                self.policy_dqn.state_dict()
-            )
+            self.target_dqn.load_state_dict(self.policy_dqn.state_dict())
             self.step_count = 0
 
     def get_checkpoint_state(self) -> dict:
@@ -232,21 +232,21 @@ class DQNAgent:
         }
 
     def load_checkpoint_state(self, checkpoint_state: dict) -> None:
-        self.policy_dqn.load_state_dict(
-            checkpoint_state["policy_dqn_state_dict"]
-        )
-        self.target_dqn.load_state_dict(
-            checkpoint_state["target_dqn_state_dict"]
-        )
-        self.optimizer.load_state_dict(
-            checkpoint_state["optimizer_state_dict"]
-        )
+        self.policy_dqn.load_state_dict(checkpoint_state["policy_dqn_state_dict"])
+        self.target_dqn.load_state_dict(checkpoint_state["target_dqn_state_dict"])
+        self.optimizer.load_state_dict(checkpoint_state["optimizer_state_dict"])
         self.epsilon = checkpoint_state["epsilon"]
         self.step_count = checkpoint_state["step_count"]
         self.target_dqn.eval()  # Ensure the target network is in evaluation mode after loading.
 
-    def get_q_values(self, state: np.ndarray,) -> np.ndarray:
-        state_tensor = torch.tensor(state,dtype=torch.float32,).unsqueeze(0)
+    def get_q_values(
+        self,
+        state: np.ndarray,
+    ) -> np.ndarray:
+        state_tensor = torch.tensor(
+            state,
+            dtype=torch.float32,
+        ).unsqueeze(0)
 
         with torch.no_grad():
             q_values = self.policy_dqn(state_tensor)
@@ -274,7 +274,6 @@ class DQNAgent:
             "td_error_mean": d["td_error_sum"] / n if n else None,
             "terminal_sample_count": terminal_n,
             "terminal_td_error_mean": (
-                d["terminal_td_error_sum"] / terminal_n
-                if terminal_n else None
+                d["terminal_td_error_sum"] / terminal_n if terminal_n else None
             ),
         }

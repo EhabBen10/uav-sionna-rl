@@ -1,16 +1,23 @@
 # Core scientific packages
-numpy
-scipy
-pyyaml
-pandas
-tqdm
+numpy==2.4.6
+scipy==1.17.1
+PyYAML==6.0.3
+pandas==3.0.6
+tqdm==4.70.1
+
+# Mobility and route graphs
+networkx==3.6.1
 
 # Reinforcement learning
-gymnasium
+gymnasium==1.3.0
+torch==2.14.1
 
 # Wireless channel / ray tracing
-sionna==2.0.1
-sionna-rt==2.0.1
+sionna==2.2.0
+sionna-rt==2.2.0
+mitsuba==3.9.1
+drjit==1.5.0
 
-# Plotting
-matplotlib
+# Plotting and image processing
+matplotlib==3.11.2
+pillow==12.3.0
