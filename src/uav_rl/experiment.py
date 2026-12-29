@@ -18,8 +18,8 @@ class ExperimentManager:
         self.run_directory.mkdir(parents=True)
 
     
-    def save_checkpoint(self, checkpoint_state: dict,) -> None:
-        torch.save(checkpoint_state, self.run_directory / "checkpoint.pt",)
+    def save_checkpoint(self, checkpoint_state: dict, filename: str = "checkpoint.pt",) -> None:
+        torch.save(checkpoint_state, self.run_directory / filename,)
 
     def load_checkpoint(self) -> dict:
         return torch.load(self.run_directory / "checkpoint.pt", map_location=torch.device("cpu"), weights_only=False,)
@@ -28,28 +28,29 @@ class ExperimentManager:
         with(self.run_directory / "config.yaml").open("w", encoding="utf-8") as file:
             yaml.safe_dump(config, file, sort_keys=False)
             
-    def save_training_metrics(self, metrics: list[dict]) -> None:
-        output_path = (self.run_directory / "training_metrics.csv")
-        if not metrics: raise ValueError("Metrics dictionary is empty.")
+    def append_training_metrics(self, metrics: dict) -> None:
+        self.append_csv_rows(
+            "training_metrics.csv",
+            [metrics],
+        )
 
-        with output_path.open("w", encoding="utf-8", newline="") as output_file:
-            writer = csv.DictWriter(output_file, fieldnames=metrics[0].keys())
-            writer.writeheader()
-            writer.writerows(metrics)
+    def append_csv_rows(self, filename: str, rows: list[dict],) -> None:
+        if not rows:
+            return
 
-    def save_evaluation_trajectory(self, trajectory: list) -> None:
-        output_path = (self.run_directory / "evaluation_trajectory.csv")
+        output_path = self.run_directory / filename
 
-        if not trajectory: raise ValueError("Evaluation trajectory is empty.")
+        with output_path.open(
+            "a",
+            encoding="utf-8",
+            newline="",
+        ) as output_file:
+            writer = csv.DictWriter(
+                output_file,
+                fieldnames=list(rows[0]),
+            )
 
-        with output_path.open("w", encoding="utf-8", newline="",) as output_file:
-            writer = csv.DictWriter(output_file, fieldnames=trajectory[0].keys(),)
+            if output_file.tell() == 0:
+                writer.writeheader()
 
-            writer.writeheader()
-            writer.writerows(trajectory)
-
-    def save_evaluation_summary(self, summary: dict) -> None:
-        output_path = (self.run_directory / "evaluation_summary.yaml")
-
-        with output_path.open("w",encoding="utf-8",) as output_file:
-            yaml.safe_dump(summary, output_file,sort_keys=False,)
+            writer.writerows(rows)

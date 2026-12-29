@@ -1,0 +1,14 @@
+source: scenes/RisskovForest/mobility_scenarios/300steps/test.csv
+distribution: independent_uniform_per_individual
+minimum_mbps: 38.0
+maximum_mbps: 43.0
+seed: 41
+split_order:
+- train
+- validation
+- test
+split: test
+fixed_within_episode: true
+scenarios: 50
+users_per_scenario: 6
+rows: 300

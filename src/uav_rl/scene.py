@@ -19,7 +19,7 @@ class UAVScene:
             self,
             scene_path: str | Path,
             frequency_hz: float,
-            initial_uav_position: Sequence[float],
+            initial_altitude_m: float,
             user_positions: Sequence[Sequence[float]],
             building_bounds_path: str | Path | None = None,
             minimum_altitude_m: float = 0.0,
@@ -29,9 +29,8 @@ class UAVScene:
      ) -> None:
         self.scene_path = Path(scene_path).expanduser().resolve()
         self.frequency_hz = float(frequency_hz)
-        self.initial_uav_position = self._validate_position(
-            initial_uav_position
-        )
+        self.initial_altitude_m = float(initial_altitude_m)
+
         self.user_positions = [
             self._validate_position(position)
             for position in user_positions
@@ -102,10 +101,18 @@ class UAVScene:
         self.uav.position = self._validate_position(position)
         return True
 
-    def reset_uav(self) -> None:
-        """Return the UAV to its initial position."""
-        if not self.move_uav(self.initial_uav_position):
-            raise RuntimeError("The initial UAV position is not valid.")
+    def reset_uav(self, reference_positions=None) -> None:
+        """Initialize the UAV from the current users' centroid."""
+        requested, selected = self._select_centroid_uav_position(reference_positions)
+
+        if not self.move_uav(selected.tolist()):
+            raise RuntimeError("Failed to initialize UAV.")
+
+        self.initial_centroid_position = requested.copy()
+        self.actual_initial_uav_position = np.asarray(
+            self.get_uav_position(),
+            dtype=np.float64,
+        )
 
     def get_uav_position(self) -> list[float]:
         """Return the current UAV position as a Python list."""
@@ -132,6 +139,25 @@ class UAVScene:
             for user in self.users
         ]
 
+    def set_user_positions(self, positions) -> None:
+        """Update all existing ground-user receivers"""
+        self._require_loaded_scene()
+
+        positions = np.asarray(positions,dtype=float)
+        expected_shape = (len(self.users), 3)
+        if positions.shape != expected_shape:
+            raise ValueError(
+                f"Expected user positions with shape "
+                f"{expected_shape}, got {positions.shape}.")
+        
+        if not np.all(np.isfinite(positions)):
+            raise ValueError("User positions must be finite")
+        
+        for receiver, position in zip(self.users, positions):
+            receiver.position = position.tolist()
+
+        self.user_positions = positions.tolist()
+
     def _configure_antennas(self) -> None:
         """Configure simple antennas for pipeline validation. Might change later to more realistic antennas."""
 
@@ -155,14 +181,21 @@ class UAVScene:
 
     def _add_uav(self) -> None:
         """Add the UAV as the scene transmitter."""
+        requested, selected = self._select_centroid_uav_position()
 
         self.uav = Transmitter(
             name="uav",
-            position=self.initial_uav_position,
+            position=selected.tolist(),
             display_radius=2.0,
         )
 
         self.scene.add(self.uav)
+
+        self.initial_centroid_position = requested.copy()
+        self.actual_initial_uav_position = np.asarray(
+            self.get_uav_position(),
+            dtype=np.float64,
+    )
 
     def _add_users(self) -> None:
         """Add the ground users as scene receivers."""
@@ -178,21 +211,16 @@ class UAVScene:
             self.users.append(user)
 
     def _require_loaded_scene(self) -> None:
-        """Raise an error when the scene has not been loaded."""
-
         if self.scene is None or self.uav is None:
             raise RuntimeError(
                 "The scene has not been loaded. Call load() first."
             )
 
-
-    def get_scene_bounds(
-        self,
-        margin_m: float = 0.0,
-    ) -> dict[str, float]:
+    def get_scene_bounds(self, margin_m: float = 0.0,) -> dict[str, float]:
         """Return the horizontal bounds of all scene geometry."""
 
-        self._require_loaded_scene()
+        if self.scene is None:
+            raise RuntimeError("Scene geometry must be loaded first.")
 
         bbox = self.scene.mi_scene.bbox()
 
@@ -322,3 +350,56 @@ class UAVScene:
             float(coordinate)
             for coordinate in position
         ]
+
+    def _select_centroid_uav_position(self, reference_positions=None) -> tuple[np.ndarray, np.ndarray]:
+        positions = np.asarray(
+            self.user_positions
+            if reference_positions is None
+            else reference_positions,
+            dtype=np.float64,
+        )
+        centroid_xy = positions[:, :2].mean(axis=0)
+
+        requested = np.array([centroid_xy[0], centroid_xy[1], self.initial_altitude_m], dtype=np.float64,)
+
+        if self.is_valid_uav_position(requested):
+            return requested, requested.copy()
+
+        bounds = self.get_scene_bounds()
+        spacing_m = 5.0
+
+        xs = np.linspace(bounds["x_min"], bounds["x_max"], int(np.ceil(
+                (bounds["x_max"] - bounds["x_min"]) / spacing_m
+            )) + 1,)
+        ys = np.linspace(bounds["y_min"], bounds["y_max"], int(np.ceil(
+                (bounds["y_max"] - bounds["y_min"]) / spacing_m
+            )) + 1,)
+
+        best_position = None
+        best_distance_squared = float("inf")
+
+        for x in xs:
+            for y in ys:
+                candidate = np.array(
+                    [x, y, self.initial_altitude_m],
+                    dtype=np.float64,
+                )
+
+                if not self.is_valid_uav_position(candidate):
+                    continue
+
+                distance_squared = float(
+                    np.sum((candidate[:2] - centroid_xy) ** 2)
+                )
+
+                if distance_squared < best_distance_squared:
+                    best_distance_squared = distance_squared
+                    best_position = candidate
+
+        if best_position is None:
+            raise RuntimeError(
+                "No feasible centroid initialization found "
+                f"at altitude {self.initial_altitude_m} m."
+            )
+
+        return requested, best_position
