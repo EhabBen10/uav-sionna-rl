@@ -1,7 +1,7 @@
 # UAV Positioning with Deep Reinforcement Learning
 
 ## Project overview
-This repository contains the implementation developed for the master's thesis "RL-Based UAV Positioning under Realistic Wireless Channel Conditions" at Aarhus University.
+This repository contains the implementation developed for the master's thesis "Dynamic UAV Positioning Using RL and Site-Specific Channel Modelling" at Aarhus University.
 
 The project investigates the use of RL to dynamically position a UAV acting as a base station. The objective is to improve wireless communication for mobile ground users by adapting the UAV's three-dimensional position to changing user location and communication requirements. 
 
