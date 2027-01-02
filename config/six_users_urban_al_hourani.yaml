@@ -83,10 +83,6 @@ training:
   target_sync_rate: 100
   validation_scenarios_per_configuration: 50
   replay_warmup: 0
-  greedy_prefill:
-    enabled: false
-    path: outputs/demand_300s_seed41/pretraining_data/greedy_train_no_future_all_scores.npz
-    max_transitions: 50000
 
 mobility_generation:
   scenarios_per_split:

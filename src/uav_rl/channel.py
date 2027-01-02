@@ -394,32 +394,6 @@ class AlHouraniChannel:
 
         return float(np.exp(-np.logaddexp(0.0, log_odds)))
 
-    def path_loss_db(self, uav_position, user_position) -> float:
-        """Calculate mean path loss in dB for one UAV-to-user link."""
-
-        uav_position = self._position(uav_position, "uav_position")
-        user_position = self._position(user_position, "user_position")
-
-        distance_m = np.linalg.norm(uav_position - user_position)
-
-        if distance_m <= 0.0:
-            raise ValueError("Distance between UAV and user must be greater than zero.")
-
-        theta_rad = math.asin((uav_position[2] - user_position[2]) / distance_m)
-        theta_deg = math.degrees(theta_rad)
-
-        p_los = self.los_probability(theta_deg)
-
-        # Mean path loss in dB
-        return (
-            20.0
-            * math.log10(
-                4.0 * math.pi * distance_m * self.frequency_hz / self.SPEED_OF_LIGHT_MPS
-            )
-            + p_los * self.eta_los_db
-            + (1.0 - p_los) * self.eta_nlos_db
-        )
-
     def path_loss_db(
         self,
         uav_position,

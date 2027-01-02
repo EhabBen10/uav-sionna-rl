@@ -42,6 +42,7 @@ def make_environment():
         evaluate=Mock(side_effect=[initial_metrics, later_metrics, later_metrics]),
     )
     env.num_users = 2
+    env.airtime_divisor = env.num_users
     env.time_step_s = 1.0
     env.max_steps = 2
     env.action_space = SimpleNamespace(contains=Mock(return_value=True))
@@ -98,9 +99,13 @@ class InitialServiceTests(unittest.TestCase):
 
     def test_initial_measurement_does_not_advance_time_or_move_anyone(self):
         env = make_environment()
-        _, info = env.reset(seed=41, options={
-            "scenario_id": "test_0000", "measure_initial_service": True,
-        })
+        _, info = env.reset(
+            seed=41,
+            options={
+                "scenario_id": "test_0000",
+                "measure_initial_service": True,
+            },
+        )
         self.assertEqual(info["step"], 0)
         np.testing.assert_allclose(info["service_mbps"], [10.0, 10.0])
         np.testing.assert_allclose(info["satisfaction"], [1.0, 0.5])
@@ -136,11 +141,20 @@ class InitialServiceTests(unittest.TestCase):
                 self.assertEqual(rows[1]["action"], trainer.ACTION_NAMES[action])
                 initial_users = result["user_trajectory"][:2]
                 self.assertEqual([row["step"] for row in initial_users], [0, 0])
-                self.assertEqual([row["service_mbps"] for row in initial_users], [10.0, 10.0])
-                self.assertEqual([row["satisfaction"] for row in initial_users], [1.0, 0.5])
+                self.assertEqual(
+                    [row["service_mbps"] for row in initial_users], [10.0, 10.0]
+                )
+                self.assertEqual(
+                    [row["satisfaction"] for row in initial_users], [1.0, 0.5]
+                )
                 summary = result["summary"]
                 self.assertEqual(summary["episode_length"], 2)
-                for field in ["total_reward", "mean_satisfaction", "fulfillment_fraction", "mean_timestep_minimum"]:
+                for field in [
+                    "total_reward",
+                    "mean_satisfaction",
+                    "fulfillment_fraction",
+                    "mean_timestep_minimum",
+                ]:
                     self.assertEqual(summary[field], 0.0)
                 self.assertEqual(env.channel.evaluate.call_count, 3)
                 self.assertEqual(env.mobility_manager.advance.call_count, 2)

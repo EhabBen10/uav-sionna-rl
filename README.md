@@ -8,15 +8,15 @@ The project investigates the use of RL to dynamically position a UAV acting as a
 The system is motivated by emergency SAR scenarios, where terrestrial communication infrastructure may be unavailable or damaged. 
 
 The project combines: 
-- Realistic wireless channel simulation: NIVDIA Sionna RT is used to model radio propagation in 3D environments, accounting for the effects of buildings, terrain and signal propagation. 
+- Realistic wireless channel simulation: NVIDIA Sionna RT is used to model radio propagation in 3D environments, accounting for the effects of buildings, terrain and signal propagation. 
 
-Ground-user mobility: Users move along predefined routes derived from geographical road and pedestrian network, with support for individual and group movement. 
+- Ground-user mobility: Users move along predefined routes derived from geographical road and pedestrian network, with support for individual and group movement. 
 
-RL: A DQN learns a UAV positioning policy that aims to maximize the average satisfaction of users' communication demands. 
+- RL: A DQN learns a UAV positioning policy that aims to maximize the average satisfaction of users' communication demands. 
 
-Baseline comparisons: The learned policy is evaluated against greedy positioning and stationary baseline strategies. 
+- Baseline comparisons: The learned policy is evaluated against greedy positioning and stationary baseline strategies. 
 
-Experimental evaluation: The framework supports training, validation and testing across different environments and user mobility scenarios. 
+- Experimental evaluation: The framework supports training, validation and testing across different environments and user mobility scenarios. 
 
 All experiments are conducted in simulation; the project does not implement flight control on a physical UAV.
 ## Repository structure
@@ -32,7 +32,7 @@ All experiments are conducted in simulation; the project does not implement flig
 
 - `tests/`: Automated tests for selected components and behaviors.
 
-- `outputs/`: Generated experiment outputs, including saved configurations checkpoints, and metrics. This directory is excluded from Git.
+- `outputs/`: Generated experiment outputs, including saved configurations, checkpoints, and metrics. This directory is excluded from Git.
 
 - `requirements.txt`: Categorized project dependencies with pinned versions.
 - `requirements-sionna22-legolas.txt`: Full Python package snapshot from the Legolas experiment environment.
@@ -53,18 +53,104 @@ The experiment environment on Legolas used the following hardware and software:
 
 The GPU count describes the machine's available hardware; it does not indicate that each experiment used all four GPUs.
 
-The complete Python package snapshot is provided in
-`requirements-sionna22-legolas.txt`. NVIDIA driver and OptiX runtime setup are documented separately below.
+These dependency files do not install the NVIDIA driver or configure the OptiX runtime.
 
-## Training
-Run all commands from the repository root, with the Python environment
-activated and the runtime configured as described above.
+## Submission package and reproduction
 
-The required scene assets, mobility routes, scenario files, and demand
-files must be available.
+This project is provided as a Git repository and a submission ZIP.
 
-To retrain using the saved configuration of the selected six-user urban
-model, copy its configuration:
+The Git repository contains the source code, configuration files, scene assets, mobility scenarios, and communication-demand datasets. Generated experiment outputs and trained checkpoints are excluded
+from Git.
+
+The submission ZIP additionally includes:
+
+- Trained model checkpoints and their saved experiment configurations.
+- Training, validation, and test-result CSV files.
+- Experiment outputs required by the analysis notebooks.
+
+There are two ways to use the project:
+
+1. Use the submission ZIP to inspect the submitted results, run the analysis notebooks, or evaluate the supplied trained models.
+2. Use the Git repository to train new models and generate new evaluation results using the committed configurations and datasets.
+
+Keep the directory structure unchanged after extracting the ZIP. Run all commands from the project root with the Python environment activated and the simulation runtime configured.
+
+## Generate new outputs from a Git checkout
+
+This workflow does not require existing files in `outputs/`. It uses the scene assets, mobility scenarios, and demand datasets already included in the repository.
+
+Copy the committed urban configuration:
+
+```bash
+cp config/baseline.yaml config/reproduce_urban.yaml
+```
+
+In `config/reproduce_urban.yaml`, replace the entire `experiment` section with:
+
+```yaml
+experiment:
+  name: reproduce_urban
+  output_root: outputs
+  seed: 41
+  id: dqn_run
+```
+
+Train the model:
+
+```bash
+python tools/run_environment.py --config config/reproduce_urban.yaml
+```
+
+Training saves its configuration, metrics, and checkpoints to:
+
+```text
+outputs/reproduce_urban/dqn/dqn_run/
+```
+
+Validation runs every 100 episodes and at the final episode. The checkpoint with the highest mean validation satisfaction is saved as `best_checkpoint.pt`. Training does not automatically evaluate the model on the test set.
+
+After training finishes, evaluate the selected checkpoint:
+
+```bash
+python tools/run_static_greedybaseline.py \
+  --method dqn \
+  --checkpoint outputs/reproduce_urban/dqn/dqn_run/best_checkpoint.pt \
+  --split test
+```
+
+Evaluate the greedy and stationary baselines using the same configuration and test datasets:
+
+```bash
+python tools/run_static_greedybaseline.py \
+  --method greedy \
+  --config config/reproduce_urban.yaml \
+  --split test
+
+python tools/run_static_greedybaseline.py \
+  --method stationary \
+  --config config/reproduce_urban.yaml \
+  --split test
+```
+
+The evaluation results, including scenario summaries and UAV/user trajectories, are saved to:
+
+```text
+outputs/reproduce_urban/test_set/dqn_run/
+outputs/reproduce_urban/test_set/baselines/greedy/
+outputs/reproduce_urban/test_set/baselines/stationary/
+```
+
+To analyse the new results, update the input-directory settings in the relevant analysis notebook to these locations.
+
+The scripts refuse to overwrite existing run directories. To repeat the complete workflow, choose a new `experiment.name` and update the checkpoint path accordingly.
+
+These commands generate one new urban experiment and its baseline comparisons. They do not regenerate every experiment used in the thesis. Repeating a particular submitted experiment requires its corresponding configuration and datasets.
+
+## Retrain a submitted model
+The following instructions retrain the selected six-user urban model
+using its saved experiment configuration from the submission ZIP.
+
+Copy the saved configuration:
 
 ```bash
 cp outputs/demand_300s_seed41/dqn/500ep_2layers_masked_lr0001_rm50k/config.yaml \
@@ -96,13 +182,17 @@ Results are saved to:
 outputs/demand_300s_seed41/dqn/500ep_2layers_masked_lr0001_rm50k_rerun/
 ```
 
-This repeats training using the saved hyperparameters and the current code. The evaluation runs as well with the command every 100 episodes. 
+To evaluate the retrained model, use the evaluation command below
+with the checkpoint path changed to:
 
-The same process can be done for the other configurations. 
+`outputs/demand_300s_seed41/dqn/500ep_2layers_masked_lr0001_rm50k_rerun/best_checkpoint.pt`
 
-## Tests
+The same procedure can be applied to other submitted models using
+their corresponding saved configurations.
 
-After activating the Python environment and configuring OptiX, run the following command from the repository root to evaluate the original trained model on the test set:
+## Evaluate a submitted trained model
+
+Evaluate the selected six-user urban model from the submission ZIP on the test set:
 
 ```bash
 python tools/run_static_greedybaseline.py \
@@ -113,6 +203,16 @@ python tools/run_static_greedybaseline.py \
 
 The evaluator loads the checkpoint and the `config.yaml` file stored alongside it. No additional training is performed.
 
+Saved validation and test summary CSVs use steps 1–300. The thesis’s reported test-service metrics are calculated by the analysis notebooks from trajectory CSVs over steps 0–300, including the initial measurement. Action frequencies, rewards, and decision times exclude timestep 0.
+
+Evaluation results are saved to:
+
+`outputs/demand_300s_seed41/test_set/500ep_2layers_masked_lr0001_rm50k/`
+
+The evaluator refuses to overwrite an existing result directory.
+If this directory is already included in the submission ZIP, move
+it to a backup location before rerunning this evaluation.
+
 ## Data and scene sources
 
 ### Scene files
@@ -120,7 +220,7 @@ The evaluator loads the checkpoint and the `config.yaml` file stored alongside i
 The two simulation environments are stored in:
 
 - `scenes/aarhustrojborg/`: Urban environment in Aarhus.
-- `scenes/RisskovForest/`: Forest environment in Risskov.
+- `scenes/RisskovForest/`: Open environment in Aarhus.
 
 The scene directories contain XML scene descriptions, mesh assets,
 mobility routes, building bounds, and generated scenario datasets.
@@ -157,3 +257,12 @@ The corresponding YAML files record generation metadata.
 
 Use the saved scenario and demand files when reproducing experiments
 or comparing training seeds.
+
+
+## Analysis notebooks
+
+The following notebooks analyse the submitted evaluation results:
+
+- `notebooks/uav_test_set_analysis_urban.ipynb`: Urban results.
+- `notebooks/uav_test_set_analysis_forest.ipynb`: Open-environment results.
+- `notebooks/uav_cross_environment_generalization.ipynb`:  Cross-environment policy evaluation.

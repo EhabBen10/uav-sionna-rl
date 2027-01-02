@@ -20,104 +20,6 @@ from uav_rl.scenarios import ScenarioDataset, SingleUserDataset
 from uav_rl.configuration import ProjectConfig
 
 
-def prefill_greedy_replay(agent, trainer, settings, train_scenario_ids):
-    options = settings.training.get("greedy_prefill", {})
-
-    if not options.get("enabled", False):
-        return 0
-
-    path = settings.path(options["path"])
-    requested = options["max_transitions"]
-
-    if type(requested) is not int or requested <= 0:
-        raise ValueError("max_transitions must be a positive integer.")
-
-    if len(agent.replay_memory) != 0:
-        raise ValueError("Prefill should run once, on empty replay memory.")
-
-    required = (
-        "states",
-        "actions",
-        "rewards",
-        "next_states",
-        "dones",
-        "masks",
-        "next_masks",
-        "scenario_ids",
-    )
-
-    with np.load(path, allow_pickle=False) as archive:
-        missing = set(required) - set(archive.files)
-        if missing:
-            raise ValueError(f"Missing dataset fields: {sorted(missing)}")
-
-        data = {key: archive[key] for key in required}
-
-    total = len(data["actions"])
-    if total == 0:
-        raise ValueError("The greedy dataset is empty.")
-
-    expected_shapes = {
-        "states": (total, agent.observation_size),
-        "next_states": (total, agent.observation_size),
-        "actions": (total,),
-        "rewards": (total,),
-        "dones": (total,),
-        "masks": (total, agent.num_actions),
-        "next_masks": (total, agent.num_actions),
-        "scenario_ids": (total,),
-    }
-
-    for key, shape in expected_shapes.items():
-        if data[key].shape != shape:
-            raise ValueError(f"{key}: expected shape {shape}, got {data[key].shape}")
-
-    for key in ("states", "next_states", "rewards"):
-        if not np.isfinite(data[key]).all():
-            raise ValueError(f"{key} contains non-finite values.")
-
-    for key in ("dones", "masks", "next_masks"):
-        if data[key].dtype != np.bool_:
-            raise ValueError(f"{key} must contain booleans.")
-
-    actions = data["actions"]
-    if not np.issubdtype(actions.dtype, np.integer):
-        raise ValueError("Actions must be integers.")
-
-    if np.any((actions < 0) | (actions >= agent.num_actions)):
-        raise ValueError("Dataset contains out-of-range actions.")
-
-    if not data["masks"][np.arange(total), actions].all():
-        raise ValueError("Dataset contains actions forbidden by their masks.")
-
-    if not data["next_masks"].any(axis=1).all():
-        raise ValueError("A next-action mask has no valid actions.")
-
-    allowed_ids = {str(s) for s in train_scenario_ids}
-    saved_ids = set(data["scenario_ids"].astype(str))
-    if not saved_ids.issubset(allowed_ids):
-        raise ValueError("Dataset contains scenario IDs outside the training set.")
-
-    count = min(requested, total, agent.replay_memory_size)
-    rng = np.random.default_rng(settings.seed)
-    indices = rng.choice(total, size=count, replace=False)
-
-    for i in indices:
-        agent.store_transition(
-            state=data["states"][i].copy(),
-            action=int(actions[i]),
-            reward=float(data["rewards"][i]),
-            next_state=data["next_states"][i].copy(),
-            done=bool(data["dones"][i]),
-            next_action_mask=(
-                data["next_masks"][i] if trainer.action_masking else None
-            ),
-        )
-
-    print(f"Loaded {count} greedy transitions from {path}", flush=True)
-    return count
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -268,15 +170,6 @@ def main() -> None:
         seed=settings.seed,
         replay_warmup_size=training_config["replay_warmup"],
     )
-
-    # loaded = prefill_greedy_replay(
-    # agent=agent,
-    # trainer=trainer,
-    # settings=settings,
-    # train_scenario_ids=datasets["train"].scenario_ids,
-    # )
-
-    # training_config["greedy_prefill_loaded"] = loaded
 
     experiment = ExperimentManager(
         output_root=settings.dqn_directory.parent,
